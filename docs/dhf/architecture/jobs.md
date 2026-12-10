@@ -18,3 +18,7 @@ The existing CI project root and source unittest runner are reused. The first ow
 The initial interface is limited to exact owner-local Python test files (no arbitrary command strings, task arguments, dependency graph or product adapters). Existing module and project CI behavior remains unchanged. Product build integration and public-safe Job record ingestion are future steps. The test repository exercises this using a minimal root and explicit scenarios. No write permission is granted to the Job execution path.
 
 [CI architecture](ci.md) · [Run evidence](run-evidence.md) · [Current plan](../../notes/plan.md)
+
+## Completion collection
+
+The reviewed LOG collector accepts exact completed attempts from CI and Scenario CI only, by workflow path. The default-branch workflow_run listener never executes producer code. It records GitHub-observed metadata even if a Job fails or is cancelled. Scenario artifacts remain separate from this public metadata projection until bounded receipt ingestion is implemented. LOG itself is excluded to avoid recursion.

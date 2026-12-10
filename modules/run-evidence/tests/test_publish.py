@@ -86,6 +86,30 @@ class RemoteArchiveTests(unittest.TestCase):
             require_completion_event(dict(env, GITHUB_REF="refs/heads/dev"),
                                      event, REPO, 123, 2, SHA)
 
+    def test_scenario_completion_and_collector_allowlist(self):
+        env = {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_REF": "refs/heads/main",
+               "GITHUB_REPOSITORY": REPO,
+               "GITHUB_WORKFLOW_REF": REPO + "/.github/workflows/log.yml@refs/heads/main"}
+        for path in (".github/workflows/ci.yml", ".github/workflows/scenario.yml",
+                     ".github/workflows/log.yml", ".github/workflows/pages.yml"):
+            with self.subTest(path=path):
+                row = attempt(path=path)
+                event = {"action": "completed", "repository": {"full_name": REPO},
+                         "workflow_run": row}
+                client = Mock()
+                client.attempt.return_value = row
+                client.jobs.return_value = []
+                if path.endswith(("/ci.yml", "/scenario.yml")):
+                    require_completion_event(env, event, REPO, 123, 1, SHA)
+                    record = collect_public(client, REPO, 123, 1)
+                    self.assertEqual(path, record["manifest.json"]["workflow_path"])
+                else:
+                    with self.assertRaises(EvidenceError):
+                        require_completion_event(env, event, REPO, 123, 1, SHA)
+                    with self.assertRaises(EvidenceError):
+                        collect_public(client, REPO, 123, 1)
+                    client.jobs.assert_not_called()
+
     def test_cancelled_run_retained_when_job_inventory_unavailable(self):
         client = Mock()
         client.attempt.return_value = attempt(conclusion="cancelled")

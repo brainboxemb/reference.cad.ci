@@ -19,6 +19,7 @@ from .github import GitHub
 from .record import EvidenceError, normalize, positive, repository_name, utc, write_candidate
 
 _REF = "refs/heads/log"
+_WORKFLOWS = {".github/workflows/ci.yml", ".github/workflows/scenario.yml"}
 _SHA = re.compile(r"[0-9a-f]{40}")
 _EVENT = {"pull_request", "pull_request_target", "push", "workflow_dispatch",
           "workflow_run", "schedule", "repository_dispatch", "issue_comment"}
@@ -124,7 +125,7 @@ def require_completion_event(env, event, repository, run_id, attempt, revision):
     row = event.get("workflow_run") or {}
     if (event.get("action") != "completed" or row.get("status") != "completed"
             or row.get("id") != run_id or row.get("run_attempt") != attempt
-            or row.get("path") != ".github/workflows/ci.yml"
+            or row.get("path") not in _WORKFLOWS
             or (event.get("repository") or {}).get("full_name") != repository
             or (row.get("repository") or {}).get("full_name") != repository
             or not _SHA.fullmatch(revision)):
@@ -134,8 +135,8 @@ def require_completion_event(env, event, repository, run_id, attempt, revision):
 def collect_public(client, repository, run_id, attempt):
     """Retain a partial attempt record even if the jobs API is unavailable."""
     run = client.attempt(positive(run_id), positive(attempt))
-    if run.get("path") != ".github/workflows/ci.yml":
-        raise EvidenceError("only CI workflow eligible for this pilot")
+    if run.get("path") not in _WORKFLOWS:
+        raise EvidenceError("workflow path is not eligible for LOG collection")
     # Validate attempt before asking for jobs.
     public_record(repository, run_id, attempt, run, [], jobs_complete=False)
     try:
