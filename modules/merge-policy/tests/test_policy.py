@@ -333,6 +333,14 @@ class MergePolicyTests(unittest.TestCase):
                     )
 
     @patch("cad_model_merge_policy.__main__.api")
+    def test_neutral_or_skipped_ci_is_not_success(self, api):
+        for conclusion in ("neutral", "skipped"):
+            api.return_value = {"workflow_runs": [
+                workflow_run(20, "completed", conclusion, "2026-01-02T00:00:00Z", 25)]}
+            with self.subTest(conclusion=conclusion), self.assertRaises(MergePolicyError):
+                require_green_ci("owner/repo", "sha", 25, "token")
+
+    @patch("cad_model_merge_policy.__main__.api")
     def test_green_ci_ignores_unrelated_workflow_runs(self, api):
         api.return_value = {
             "workflow_runs": [
