@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
 import time
+from urllib.parse import urlencode
 
 from .archive import LocalArchive, _entry_scope
 from .github import GitHub
@@ -15,6 +17,8 @@ from .record import EvidenceError, positive, repository_name
 _MAX_RUNS = 50
 _MAX_ATTEMPTS = 20
 _MAX_RECORDS = 2000
+_MAX_WINDOW_ROWS = 500
+_MAX_WINDOW_DAYS = 31
 
 
 def inspect_archive(archive, repository, repository_id):
@@ -109,6 +113,10 @@ def health_report(archive, client, repository, repository_id, run_ids):
     ids = tuple(positive(run_id) for run_id in run_ids)
     if not ids or len(ids) > _MAX_RUNS or len(set(ids)) != len(ids):
         raise EvidenceError("expected 1 to 50 distinct run IDs")
+    return _health_report(archive, client, repository, repository_id, ids)
+
+
+def _health_report(archive, client, repository, repository_id, ids):
     if not archive.scopes:
         raise EvidenceError("health check requires reviewed scope mapping")
     started = time.monotonic()
@@ -132,18 +140,126 @@ def health_report(archive, client, repository, repository_id, run_ids):
                        "observation_seconds": time.monotonic() - started - archive_seconds}}
 
 
+def _utc(value):
+    """Accept only canonical second-resolution UTC timestamps."""
+    if not isinstance(value, str):
+        raise EvidenceError("invalid UTC creation timestamp")
+    try:
+        stamp = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise EvidenceError("invalid UTC creation timestamp") from None
+    if stamp.strftime("%Y-%m-%dT%H:%M:%SZ") != value:
+        raise EvidenceError("invalid UTC creation timestamp")
+    return stamp
+
+
+def _window_inventory(client, repository, repository_id, scopes, start, end):
+    """Observe bounded creation-time inventory, including active latest attempts."""
+    rows, seen, total, eligible = 0, set(), None, {}
+    for page in range(1, _MAX_WINDOW_ROWS // 100 + 1):
+        query = urlencode({"created": f"{start}..{end}", "per_page": 100, "page": page})
+        data = client.json("actions/runs?" + query)
+        count, items = data.get("total_count"), data.get("workflow_runs")
+        if (type(count) is not int or not 0 <= count <= _MAX_WINDOW_ROWS
+                or (total is not None and total != count)
+                or not isinstance(items, list) or len(items) > 100):
+            raise EvidenceError("invalid, changing or oversized run inventory")
+        total = count
+        for run in items:
+            if not isinstance(run, dict):
+                raise EvidenceError("invalid run inventory row")
+            run_id = positive(run.get("id"))
+            owner = run.get("repository")
+            created = run.get("created_at")
+            path = run.get("path")
+            if (run_id in seen or not isinstance(owner, dict)
+                    or owner.get("id") != repository_id
+                    or owner.get("full_name") != repository
+                    or not isinstance(path, str)
+                    or not _utc(start) <= _utc(created) <= _utc(end)):
+                raise EvidenceError("duplicate or mismatched run inventory row")
+            seen.add(run_id)
+            if path in scopes:
+                attempt = positive(run.get("run_attempt"))
+                status = run.get("status")
+                if attempt > _MAX_ATTEMPTS or not isinstance(status, str):
+                    raise EvidenceError("run inventory exceeds attempt limit or has invalid status")
+                eligible[run_id] = (attempt, path, status, run.get("conclusion"), run.get("head_sha"))
+                if len(eligible) > _MAX_RUNS:
+                    raise EvidenceError("window exceeds 50 eligible runs; choose a smaller window")
+        rows += len(items)
+        if rows == total:
+            return total, eligible
+        if rows > total or not items:
+            raise EvidenceError("incomplete run inventory")
+    raise EvidenceError("run inventory exceeded bounded pagination")
+
+
+def window_health_report(archive, client, repository, repository_id, start, end):
+    """Discover run IDs in a closed creation-time window and inspect all attempts."""
+    repository_name(repository)
+    positive(repository_id)
+    first, last = _utc(start), _utc(end)
+    if first > last or last >= datetime.now(timezone.utc) or last - first > timedelta(days=_MAX_WINDOW_DAYS):
+        raise EvidenceError("expected a closed past UTC window of at most 31 days")
+    if not archive.scopes:
+        raise EvidenceError("health check requires reviewed scope mapping")
+    started = time.monotonic()
+    before = _window_inventory(client, repository, repository_id, archive.scopes, start, end)
+    discovery_seconds = time.monotonic() - started
+    total, eligible = before
+    report = _health_report(archive, client, repository, repository_id, tuple(eligible))
+    started = time.monotonic()
+    after = _window_inventory(client, repository, repository_id, archive.scopes, start, end)
+    discovery_seconds += time.monotonic() - started
+    if before != after:
+        raise EvidenceError("run inventory changed during inspection; repeat discovery")
+    observed = {}
+    for row in report["attempts"]:
+        observed.setdefault(row["run_id"], []).append(row)
+    for run_id, (count, path, status, conclusion, head) in eligible.items():
+        attempts = observed.get(run_id, [])
+        if any(row["status"] == "unavailable" for row in attempts):
+            # A failed exact observation is already reported and blocks recovery.
+            continue
+        if [row["attempt"] for row in attempts] != list(range(1, count + 1)):
+            raise EvidenceError("attempt inventory changed during inspection")
+        latest = attempts[-1]
+        if (status == "completed" and
+                (latest.get("workflow_path"), latest.get("conclusion"), latest.get("head_sha"))
+                != (path, conclusion, head)):
+            raise EvidenceError("latest completed attempt changed during inspection")
+        if status != "completed" and latest["status"] != "pending":
+            raise EvidenceError("latest attempt status changed during inspection")
+    report.update({"coverage": "run-creation-window",
+                   "window": {"start": start, "end": end, "inclusive": True,
+                              "listed_runs": total, "eligible_runs": len(eligible),
+                              "excluded_runs": total - len(eligible)},
+                   })
+    report["timing"]["discovery_seconds"] = discovery_seconds
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--repository", required=True)
     parser.add_argument("--repository-id", required=True, type=int)
     parser.add_argument("--archive-scope", action="append", required=True)
-    parser.add_argument("--run-id", action="append", required=True, type=int)
+    parser.add_argument("--run-id", action="append", type=int)
+    parser.add_argument("--created-from")
+    parser.add_argument("--created-through")
     args = parser.parse_args()
     archive = LocalArchive(args.archive, scopes=args.archive_scope)
     client = GitHub(args.repository, os.environ.get("GH_TOKEN"))
-    print(json.dumps(health_report(archive, client, args.repository,
-                                   args.repository_id, args.run_id), sort_keys=True, indent=2))
+    if args.run_id and not args.created_from and not args.created_through:
+        report = health_report(archive, client, args.repository, args.repository_id, args.run_id)
+    elif not args.run_id and args.created_from and args.created_through:
+        report = window_health_report(archive, client, args.repository, args.repository_id,
+                                      args.created_from, args.created_through)
+    else:
+        parser.error("select either explicit run IDs or both creation-window boundaries")
+    print(json.dumps(report, sort_keys=True, indent=2))
 
 
 if __name__ == "__main__":
