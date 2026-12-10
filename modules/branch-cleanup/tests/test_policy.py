@@ -22,6 +22,17 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(is_temporary("main", CONFIG))
         self.assertFalse(is_temporary("dev", CONFIG))
 
+    def test_generated_refs_protected_even_with_broad_configured_prefixes(self):
+        broad = CleanupConfig(stable="main", development="dev",
+            temporary_prefixes=("build", "doc", "gh-pages", "log", "snapshot/"))
+        for ref in ("build", "build/main", "build/test", "build/dev", "build/exp",
+                    "doc", "doc/main", "doc/dev", "gh-pages", "log", "log/old",
+                    "snapshot/step0001"):
+            with self.subTest(ref=ref):
+                self.assertFalse(is_temporary(ref, broad))
+                self.assertFalse(eligible_sweep(branch=ref, has_open_pr=False,
+                    has_merged_pr_to_target=True, config=broad))
+
     def test_experimental_cleanup(self):
         self.assertFalse(is_temporary("exp", CONFIG))
         self.assertTrue(eligible_post_merge(head="feature/190-work", base="exp", same_repository=True, merged=True, config=CONFIG))

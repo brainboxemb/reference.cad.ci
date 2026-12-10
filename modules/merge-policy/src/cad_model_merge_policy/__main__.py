@@ -18,7 +18,7 @@ from .policy import (
 from .resolution import parse_resolution_command, verify_merge_object
 
 
-_ALLOWED_CI_RESULTS = {"success", "neutral", "skipped"}
+_ALLOWED_CI_RESULTS = {"success"}
 _MAIN_GOVERNANCE_PATHS = frozenset({
     "AGENTS.md",
     "docs/plan.md",
@@ -539,6 +539,8 @@ def run_normal(args, token: str) -> str:
     if pr.get("draft") is not False:
         raise MergePolicyError("pull request is still a draft")
 
+    if (pr["head"].get("repo") or {}).get("full_name") != args.repository:
+        raise MergePolicyError("merge must originate in this repository")
     base = pr["base"]["ref"]
     head = pr["head"]["ref"]
     method = merge_method(head=head, base=base)
