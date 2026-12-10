@@ -309,8 +309,9 @@ class LocalArchive:
                        "GIT_COMMITTER_NAME": "CAD CI archive",
                        "GIT_COMMITTER_EMAIL": "archive@example.invalid"}
                 self._git("read-tree", parent or "--empty", env=env)
-                for path in sorted(removals):
-                    self._git("update-index", "--force-remove", "--", path, env=env)
+                if removals:
+                    deletion_info = "".join(f"0 {_ZERO}\t{path}\n" for path in sorted(removals))
+                    self._git("update-index", "--index-info", data=deletion_info.encode(), env=env)
                 for path, data in sorted(payloads.items()):
                     blob = self._git("hash-object", "-w", "--stdin", data=data).decode().strip()
                     self._git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
