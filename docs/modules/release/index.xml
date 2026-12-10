@@ -10,19 +10,19 @@
 &lt;/thead&gt;
 &lt;tbody&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/src/cad_reference_release/snapshot.py" target="_blank" rel="noopener"&gt;snapshot.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0053545d9536c62bce3da9fa986749ededc67331/modules/release/src/cad_reference_release/snapshot.py" target="_blank" rel="noopener"&gt;snapshot.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;Exact tracked blobs, format-safe markers, manifest, deterministic archive and strict verification&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/src/cad_reference_release/install.py" target="_blank" rel="noopener"&gt;install.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0053545d9536c62bce3da9fa986749ededc67331/modules/release/src/cad_reference_release/install.py" target="_blank" rel="noopener"&gt;install.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;Verified local copy, ownership preflight and installed version record&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/src/cad_reference_release/__main__.py" target="_blank" rel="noopener"&gt;&lt;strong&gt;main&lt;/strong&gt;.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0053545d9536c62bce3da9fa986749ededc67331/modules/release/src/cad_reference_release/__main__.py" target="_blank" rel="noopener"&gt;&lt;strong&gt;main&lt;/strong&gt;.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;CLI for assembly and verification&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/tests/test_snapshot.py" target="_blank" rel="noopener"&gt;test_snapshot.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0053545d9536c62bce3da9fa986749ededc67331/modules/release/tests/test_snapshot.py" target="_blank" rel="noopener"&gt;test_snapshot.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;Unit tests and temporary Git repository integration&lt;/td&gt;
 &lt;/tr&gt;
 &lt;/tbody&gt;
@@ -42,4 +42,4 @@ G --&amp;gt; H[Future authorized release gate]
 &lt;/div&gt;&lt;p&gt;Open: accepted file selection, independent archive acceptance, live consumer update workflow, GitHub release asset binding, immutable tag verification and authorized publication. Current format supports stable MAJOR.MINOR.PATCH versions. No draft or prerelease version syntax is accepted yet. Limits: 64 MiB per file, 256 MiB total; no reason to expand before observed need.&lt;/p&gt;
 &lt;h2 data-hextra-search-id="consumer-copy"&gt;Consumer copy&lt;span class="hx:absolute hx:-mt-20" id="consumer-copy"&gt;&lt;/span&gt;
 &lt;a href="#consumer-copy" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Verify the complete archive, select explicit paths, reject symlinks, unowned conflicting files, locally modified or missing previously installed files, and silent changes to the owned path set. Record installed version, source and per-file hashes in &lt;code&gt;.reference/installed.json&lt;/code&gt;. Repeated identical installation is a no-op. Unselected paths are never touched. Preflight runs before writes; individual replacements are atomic, not the complete update. The update action must work in a disposable checkout and must not commit a failed or partially applied update. The updater and independent fixtures are locally owned.&lt;/p&gt;
-&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/docs/architecture.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0053545d9536c62bce3da9fa986749ededc67331/modules/release/docs/architecture.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
