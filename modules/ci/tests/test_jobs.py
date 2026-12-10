@@ -26,7 +26,6 @@ class JobTests(unittest.TestCase):
             "ci.yml": "schema: 1\nroots:\n  projects:\n    minimal: roots/minimal\n",
             "roots/minimal/ci.yml": "schema: 1\nprofile: library\nroots:\n  source: src\n  tests: tests\n",
             "roots/minimal/build.yml": "schema: 1\ntasks: [job]\n",
-            "roots/minimal/tasks.yml": "schema: 1\ntasks:\n  pass: {test: test_pass.py}\n  fail: {test: test_fail.py}\n",
             "roots/minimal/src/__init__.py": "",
             "roots/minimal/tests/test_pass.py": "import unittest\nclass Test(unittest.TestCase):\n def test_value(self): self.assertEqual(1, 1)\n",
             "roots/minimal/tests/test_fail.py": "import unittest\nclass Test(unittest.TestCase):\n def test_value(self): self.assertEqual(1, 2)\n",
@@ -51,7 +50,10 @@ class JobTests(unittest.TestCase):
                           {"task_id": "b", "selected": True},
                           {"task_id": "c", "selected": False}], matrix(job)["include"])
         self.assertFalse(job["execution"]["fail_fast"])
-        self.assertEqual(4, len(job["configuration"]))
+        self.assertEqual({"ci.yml", "roots/minimal/ci.yml", "roots/minimal/build.yml"},
+                         set(job["configuration"]))
+        self.assertEqual(["test_pass.py", "test_fail.py", "test_fail.py"],
+                         [task["test"] for task in job["tasks"]])
 
     def test_real_success_failure_and_skip(self):
         job = self.plan()
@@ -94,14 +96,18 @@ class JobTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             verify(self.repo, job)
 
-    def test_registry_path_traversal_rejected(self):
-        (self.repo / "roots/minimal/tasks.yml").write_text(
-            "schema: 1\ntasks:\n  pass: {test: ../test_pass.py}\n")
-        self.git("add", ".")
-        self.git("commit", "-qm", "Invalid registry")
-        with self.assertRaises(ConfigError):
-            self.plan()
+    def test_direct_test_selection_rejects_paths_and_non_test_names(self):
+        for task in ("../pass", "pass.py", "pass-other", "missing"):
+            with self.subTest(task=task), self.assertRaises(ConfigError):
+                self.plan([{"id": "a", "task": task, "selected": True}])
 
+    def test_test_selection_rejects_symlink_outside_tests_root(self):
+        (self.repo / "roots/minimal/src/test_escape.py").write_text("raise RuntimeError('not a test')")
+        (self.repo / "roots/minimal/tests/test_escape.py").symlink_to("../src/test_escape.py")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Out-of-root test")
+        with self.assertRaises(ConfigError):
+            self.plan([{"id": "a", "task": "escape", "selected": True}])
 
     def test_batch_keeps_failure_and_skips_on_same_runner(self):
         for scheduler in ("local", "local-parallel"):
@@ -122,6 +128,6 @@ class JobTests(unittest.TestCase):
         (self.repo / "ci.yml").unlink()
         job = resolve(root, "minimal", "example", self.request)
         self.assertEqual({"root": ".", "source": "src", "tests": "tests"}, job["owner"])
-        self.assertEqual({"ci.yml", "build.yml", "tasks.yml"}, set(job["configuration"]))
+        self.assertEqual({"ci.yml", "build.yml"}, set(job["configuration"]))
         self.assertEqual("failure", execute_job(root, job, self.repo / "standalone-results")["conclusion"])
         self.assertEqual(job, verify(root, job))

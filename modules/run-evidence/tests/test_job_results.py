@@ -101,6 +101,30 @@ class JobEvidenceTests(unittest.TestCase):
         with self.assertRaises(EvidenceError):
             validate_plan(standalone, self.run)
 
+    def test_registry_free_plans_and_historical_compatibility(self):
+        self.assertEqual(self.job, validate_plan(self.plan, self.run)[0])
+        for standalone in (False, True):
+            with self.subTest(standalone=standalone):
+                data = copy.deepcopy(self.plan)
+                job = data["job.json"]
+                if standalone:
+                    job["owner"] = {"root": ".", "source": "src", "tests": "tests"}
+                    job["configuration"] = {name: "a" * 64 for name in ("ci.yml", "build.yml")}
+                else:
+                    job["configuration"].pop("roots/minimal/tasks.yml")
+                for task in job["tasks"]:
+                    task["test"] = f"test_{task['task']}.py"
+                def rehash():
+                    job.pop("plan_sha256", None)
+                    job["plan_sha256"] = hashlib.sha256(json.dumps(
+                        job, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                rehash()
+                self.assertEqual(job, validate_plan(data, self.run)[0])
+                job["tasks"][0]["test"] = "test_unrelated.py"
+                rehash()
+                with self.assertRaises(EvidenceError):
+                    validate_plan(data, self.run)
+
     def test_read_only_plan_results_and_observed_skipped_step(self):
         records = collect_public(self.client, REPO, 123, 1, collect_job=True)
         self.assertEqual("read-only-job-diagnostics", records["manifest.json"]["publication_profile"])

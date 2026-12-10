@@ -63,3 +63,7 @@ The existing roots.output is the local BUILD root; DOC, PAGES and LOG have disti
 ## Auditability
 
 Record configuration file paths and digests, normalized effective config (allowlisted), source revision, exact reference and dependency versions, discovered inventory and selection reasons. Do not retain duplicate copies of source configuration when the exact immutable source is directly retrievable. Plan and actual results are separate; an expected job is not evidence that it ran.
+
+## Python Job test selection
+
+A requested test name selects an existing `test_<name>.py` file under the configured tests root. The CI resolver validates the exact filename and containment; no additional task registry is permitted. The external Scenario supplies selection and mock behavior independently. Historical registry-bearing plans remain readable, but new execution does not load tasks.yml.

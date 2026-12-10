@@ -48,7 +48,8 @@ def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
     """Resolve explicit task IDs to owner-local Python test selections.
 
     requested is a sequence of {"id", "task", "selected"} objects, provided by
-    the caller. The task registry is project-owned; no commands in Job data.
+    the caller. Task names select existing unittest files by their test_<name>.py name;
+    no additional task registry or commands in Job data.
     """
     repo = repo.resolve()
     roots = load_roots(repo)
@@ -73,10 +74,6 @@ def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
     build = mapping(root / "build.yml")
     if not {"test", "job"}.intersection(build["tasks"]):
         raise ConfigError("test or explicit job task is not enabled for project")
-    registry_path = contained(repo, project.path / "tasks.yml")
-    registry = mapping(registry_path)
-    if set(registry) != {"schema", "tasks"} or not isinstance(registry["tasks"], dict):
-        raise ConfigError("invalid owner task registry")
     source = contained(repo, project.path / relative(config["roots"]["source"]))
     tests = contained(repo, project.path / relative(config["roots"]["tests"]))
     if not source.is_dir() or not tests.is_dir():
@@ -91,24 +88,22 @@ def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
                 or not _ID.fullmatch(task) or type(selected) is not bool):
             raise ConfigError("invalid or duplicate task ID")
         ids.add(ident)
-        definition = registry["tasks"].get(task)
-        if (not isinstance(definition, dict) or set(definition) != {"test"}
-                or not isinstance(definition["test"], str)
-                or not _PATTERN.fullmatch(definition["test"])):
-            raise ConfigError(f"unknown or unsupported owner task: {task}")
-        test_file = contained(repo, project.path / relative(config["roots"]["tests"]) / definition["test"])
-        if not test_file.is_file():
-            raise ConfigError(f"owner test missing: {task}")
+        filename = f"test_{task}.py"
+        if not _PATTERN.fullmatch(filename):
+            raise ConfigError(f"invalid owner test name: {task}")
+        test_file = contained(repo, project.path / relative(config["roots"]["tests"]) / filename)
+        if not test_file.is_file() or not test_file.resolve().is_relative_to(tests.resolve()):
+            raise ConfigError(f"owner test missing or outside test root: {task}")
         tasks.append({"id": ident, "task": task, "selected": selected,
                       "reason": "REQUESTED" if selected else "NOT_REQUESTED",
-                      "test": definition["test"]})
+                      "test": filename})
     data = {"schema": 1, "kind": "job-plan", "id": job_id, "project": project_id,
             "source_sha": source_sha(repo),
             "owner": {"root": project.path.as_posix(),
                       "source": source.relative_to(repo).as_posix(),
                       "tests": tests.relative_to(repo).as_posix()},
             "configuration": {p.relative_to(repo).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-                              for p in (repo / "ci.yml", root / "ci.yml", root / "build.yml", registry_path)},
+                              for p in (repo / "ci.yml", root / "ci.yml", root / "build.yml")},
             "execution": {"scheduler": scheduler, "fail_fast": False}, "tasks": tasks}
     return {**data, "plan_sha256": digest(data)}
 

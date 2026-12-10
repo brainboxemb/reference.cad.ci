@@ -76,10 +76,13 @@ def validate_plan(data, run):
                  owner[k].startswith(owner["root"] + "/") for k in ("source", "tests")))),
              "invalid Job owner paths")
     config = job["configuration"]
-    expected_paths = ({"ci.yml", "build.yml", "tasks.yml"} if standalone else
-                      {"ci.yml", *(owner["root"] + "/" + name for name in
-                                    ("ci.yml", "build.yml", "tasks.yml"))})
-    _require(isinstance(config, dict) and set(config) == expected_paths
+    expected_paths = ({"ci.yml", "build.yml"} if standalone else
+                      {"ci.yml", owner["root"] + "/ci.yml", owner["root"] + "/build.yml"})
+    legacy_paths = expected_paths | {
+        "tasks.yml" if standalone else owner["root"] + "/tasks.yml"}
+    # Historical records retain the old registry hash and arbitrary mapping.
+    # Current plans use direct unittest file selection, without a registry.
+    _require(isinstance(config, dict) and set(config) in (expected_paths, legacy_paths)
              and all(isinstance(v, str) and _HEX.fullmatch(v) for v in config.values()),
              "invalid Job configuration hashes")
     _require(isinstance(job["execution"], dict)
@@ -96,6 +99,8 @@ def validate_plan(data, run):
                  and task["reason"] == ("REQUESTED" if task["selected"] else "NOT_REQUESTED")
                  and isinstance(task["test"], str) and _TEST.fullmatch(task["test"]),
                  "invalid Job task selection")
+        if set(config) == expected_paths:
+            _require(task["test"] == f"test_{task['task']}.py", "invalid direct test selection")
         ids.add(task["id"])
     requested = [{k: t[k] for k in ("id", "task", "selected")} for t in tasks]
     _require(data["request.json"] == requested, "Job request and resolved selection disagree")
