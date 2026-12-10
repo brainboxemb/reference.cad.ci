@@ -14,3 +14,7 @@ Known gaps: exact-head cleanup and pagination; live merge authorization and disp
 ## Owner priority — 2026-12-10
 
 Initial DEV bootstrap merged and permanent qualification passed (151 tests, run 48581137137). Before MAIN promotion, establish independent test repository `_local_root/` infrastructure with selectable reference branch, default DEV and exact per-run revision. Keep production consumers on published versioned snapshots. Prioritize a consolidated test DEV baseline rather than new functionality.
+
+## Lightweight reference development — owner decision 2026-12-10
+
+Supersedes the previous DEV-promotion sequence for these two repositories. Integrate the already qualified reference baseline and the local policy/documentation update into main through the existing PR #14. Make main the default target in the independent test repository and qualify the exact reference candidate branch before integration. Keep DEV/EXP refs and distributed integrated consumer policies unchanged. Consolidate test PR #4 as the initial MAIN candidate; defer live LOG completion activation separately. Release/snapshot publication and product adoption remain separate gates.

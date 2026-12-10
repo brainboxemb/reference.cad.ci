@@ -1,6 +1,12 @@
 # Merge policy and cleanup
 
-Candidate baseline from SCPF.
+## Reference-local development
+
+The owner selected the lightweight MAIN-based model for `reference.cad.ci` and `reference.cad.ci.test` on 2026-12-10. Issue branches target main directly; require exact candidate qualification and explicit owner-authorized squash merge through the GitHub PR gate. No direct source pushes or automatic merge fallback. Existing dev/exp refs are retained for controlled tests. Until reference-local merge automation is qualified, the ordinary owner-approved GitHub PR integration is the intended process, not the distributed `/merge` mechanism.
+
+## Distributed consumer policy
+
+Candidate baseline from SCPF. This section applies to distributed integrated consumers and isolated lifecycle fixtures, not to the reference's local development process.
 
 | Source → target | Strategy |
 |---|---|
