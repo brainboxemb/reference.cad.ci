@@ -30,6 +30,8 @@ _REQUIRED = {"configuration.json", "plan.json", "decisions.json", "timing.json",
 _OPTIONAL = {"producer-receipt.json"}
 _LIMIT = 1024 * 1024
 _INDEX_LIMIT = 8 * 1024 * 1024
+_SCOPE = re.compile(r"_local_root|fixtures/[a-z0-9][a-z0-9_-]{0,63}")
+_WORKFLOW = re.compile(r"\.github/workflows/[a-zA-Z0-9_-]+\.ya?ml")
 
 
 def _digest(data):
@@ -104,10 +106,36 @@ def load_candidate(folder):
     return identity, manifest, entry, contents
 
 
+def scope_mapping(values):
+    """Validate reviewed workflow-to-archive scope declarations."""
+    mapping = {}
+    for value in values:
+        workflow, separator, scope = value.partition("=")
+        if (not separator or not _WORKFLOW.fullmatch(workflow)
+                or not _SCOPE.fullmatch(scope) or workflow in mapping):
+            raise EvidenceError("invalid or duplicate archive scope mapping")
+        mapping[workflow] = scope
+    return mapping
+
+
+def _entry_scope(path, identity):
+    scope, separator, name = path.rpartition("/runs/")
+    if separator:
+        if not _SCOPE.fullmatch(scope):
+            raise EvidenceError("invalid archive scope")
+    elif path.startswith("runs/"):
+        scope, name = "", path[5:]
+    else:
+        raise EvidenceError("invalid archive entry path")
+    _name(name, identity)
+    return scope
+
+
 class LocalArchive:
     """Isolated bare Git archive. The only modified ref is refs/heads/log."""
 
-    def __init__(self, repo):
+    def __init__(self, repo, *, scopes=()):
+        self.scopes = scope_mapping(scopes)
         self.repo = repo.resolve()
         if self._git("rev-parse", "--is-bare-repository") != b"true\n":
             raise EvidenceError("archive pilot requires a bare Git repository")
@@ -156,42 +184,124 @@ class LocalArchive:
             if (not isinstance(key, str)
                     or not re.fullmatch(rf"{repo_id}/[1-9][0-9]*/[1-9][0-9]*", key)
                     or not isinstance(entry, dict) or set(entry) != {"path", "manifest_sha256"}
-                    or not isinstance(entry["path"], str) or not entry["path"].startswith("runs/")
+                    or not isinstance(entry["path"], str)
                     or not isinstance(entry["manifest_sha256"], str)
                     or not re.fullmatch(r"[0-9a-f]{64}", entry["manifest_sha256"])):
                 raise EvidenceError("invalid archive index entry")
-            _name(entry["path"][5:], key)
+            scope = _entry_scope(entry["path"], key)
+            if scope and scope not in self.scopes.values():
+                raise EvidenceError("existing archive scope is not configured")
             if entry["path"] in paths:
                 raise EvidenceError("duplicate archive path")
             paths.add(entry["path"])
+        prior_map = self._invoke("cat-file", "-e", f"{parent}:scope-map.json")
+        if prior_map.returncode == 0:
+            declared = _json(self._blob(parent, "scope-map.json", _INDEX_LIMIT))
+            if (not isinstance(declared, dict) or not declared
+                    or any(self.scopes.get(workflow) != scope for workflow, scope in declared.items())):
+                raise EvidenceError("existing archive scope mapping cannot be changed")
+        else:
+            declared = {}
+            if any(_entry_scope(entry["path"], key) for key, entry in value["runs"].items()):
+                raise EvidenceError("scoped archive is missing its mapping")
+        for scope, scoped in self._scope_indexes(value).items():
+            if (scope in declared.values() or scoped["runs"]) and _json(
+                    self._blob(parent, f"{scope}/index.json", _INDEX_LIMIT)) != scoped:
+                raise EvidenceError("scope index differs from repository index")
         return value
+
+    def _scope_indexes(self, index):
+        return {scope: {"schema": 1, "repository_id": index["repository_id"],
+                        "runs": {key: entry for key, entry in index["runs"].items()
+                                 if _entry_scope(entry["path"], key) == scope}}
+                for scope in sorted(set(self.scopes.values()))}
+
+    def _scope(self, manifest):
+        if not self.scopes:
+            return ""
+        scope = self.scopes.get(manifest.get("workflow_path"))
+        if scope is None:
+            raise EvidenceError("workflow has no reviewed archive scope")
+        return scope
+
+    def _scoped_entry(self, manifest, entry):
+        scope = self._scope(manifest)
+        return {**entry, "path": f"{scope}/{entry['path']}"} if scope else entry
+
+    def _legacy_migration(self, parent, index):
+        """Move validated flat records without rewriting their contents."""
+        payloads, removals = {}, []
+        if not self.scopes:
+            return payloads, removals
+        for key, old in list(index["runs"].items()):
+            if _entry_scope(old["path"], key):
+                continue
+            paths = self._git("ls-tree", "-r", "--name-only", parent, "--",
+                              old["path"]).decode().splitlines()
+            prefix = old["path"] + "/"
+            names = [path.removeprefix(prefix) for path in paths]
+            allowed = _REQUIRED | _OPTIONAL | {"manifest.json"}
+            if not set(names) <= allowed or not (_REQUIRED | {"manifest.json"}) <= set(names):
+                raise EvidenceError("invalid legacy archive inventory")
+            with tempfile.TemporaryDirectory(prefix="log-migrate-") as tmp:
+                folder = Path(tmp) / old["path"].split("/")[-1]
+                folder.mkdir()
+                for name in names:
+                    (folder / name).write_bytes(self._blob(parent, prefix + name, _LIMIT))
+                identity, manifest, flat, contents = load_candidate(folder)
+            if identity != key or flat != old:
+                raise EvidenceError("legacy record identity or digest differs from index")
+            if manifest.get("publication_profile") != "github-observed-metadata-only":
+                raise EvidenceError("legacy record is not public metadata")
+            entry = self._scoped_entry(manifest, flat)
+            if self._git("ls-tree", "-r", "--name-only", parent, "--", entry["path"]):
+                raise EvidenceError("legacy migration destination already exists")
+            index["runs"][key] = entry
+            payloads.update({f"{entry['path']}/{name}": data for name, data in contents.items()})
+            removals.extend(paths)
+        return payloads, removals
 
     def append(self, folder, *, retries=3):
         identity, manifest, entry, contents = load_candidate(folder)
+        if self.scopes and manifest.get("publication_profile") != "github-observed-metadata-only":
+            raise EvidenceError("scoped archive accepts public metadata only")
+        entry = self._scoped_entry(manifest, entry)
         if type(retries) is not int or not 1 <= retries <= 5:
             raise EvidenceError("invalid retry limit")
         for _ in range(retries):
             parent = self.head()
             index = self._index(parent, manifest["repository_id"])
+            original = index["runs"].get(identity)
+            payloads, removals = self._legacy_migration(parent, index)
             old = index["runs"].get(identity)
             if old is not None:
                 if old != entry:
                     raise EvidenceError("finalized run identity conflicts; recovery receipt required")
                 for path, data in contents.items():
-                    if self._blob(parent, f"{old['path']}/{path}", _LIMIT) != data:
+                    if self._blob(parent, f"{original['path']}/{path}", _LIMIT) != data:
                         raise EvidenceError("stored record differs from finalized candidate")
-                actual = self._git("ls-tree", "-r", "--name-only", parent, "--", old["path"])
-                if set(actual.decode().splitlines()) != {f"{old['path']}/{p}" for p in contents}:
+                actual = self._git("ls-tree", "-r", "--name-only", parent, "--", original["path"])
+                if set(actual.decode().splitlines()) != {f"{original['path']}/{p}" for p in contents}:
                     raise EvidenceError("stored record inventory differs")
-                return {"status": "unchanged", "commit": parent, "path": old["path"]}
-            if parent and self._git("ls-tree", "-r", "--name-only", parent, "--", entry["path"]):
-                raise EvidenceError("unindexed archive path already exists")
-            index["runs"][identity] = entry
-            index_bytes = _encoded(index)
-            if len(index_bytes) > _INDEX_LIMIT:
-                raise EvidenceError("archive index exceeds pilot size limit")
-            payloads = {f"{entry['path']}/{path}": data for path, data in contents.items()}
-            payloads["index.json"] = index_bytes
+                if not removals:
+                    return {"status": "unchanged", "commit": parent, "path": old["path"]}
+                status = "migrated"
+            else:
+                if parent and self._git("ls-tree", "-r", "--name-only", parent, "--", entry["path"]):
+                    raise EvidenceError("unindexed archive path already exists")
+                index["runs"][identity] = entry
+                payloads.update({f"{entry['path']}/{path}": data for path, data in contents.items()})
+                status = "appended"
+            indexes = {"index.json": index}
+            if self.scopes:
+                indexes["scope-map.json"] = self.scopes
+            indexes.update({f"{scope}/index.json": value
+                            for scope, value in self._scope_indexes(index).items()})
+            for path, value in indexes.items():
+                data = _encoded(value)
+                if len(data) > _INDEX_LIMIT:
+                    raise EvidenceError("archive index exceeds pilot size limit")
+                payloads[path] = data
             with tempfile.TemporaryDirectory(prefix="log-index-") as tmp:
                 env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index"),
                        "GIT_AUTHOR_NAME": "CAD CI archive",
@@ -199,6 +309,9 @@ class LocalArchive:
                        "GIT_COMMITTER_NAME": "CAD CI archive",
                        "GIT_COMMITTER_EMAIL": "archive@example.invalid"}
                 self._git("read-tree", parent or "--empty", env=env)
+                if removals:
+                    deletion_info = "".join(f"0 {_ZERO}\t{path}\n" for path in sorted(removals))
+                    self._git("update-index", "--index-info", data=deletion_info.encode(), env=env)
                 for path, data in sorted(payloads.items()):
                     blob = self._git("hash-object", "-w", "--stdin", data=data).decode().strip()
                     self._git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
@@ -208,7 +321,7 @@ class LocalArchive:
                                    f"log: append {identity}", env=env).decode().strip()
             result = self._invoke("update-ref", _REF, commit, parent or _ZERO)
             if result.returncode == 0:
-                return {"status": "appended", "commit": commit, "path": entry["path"]}
+                return {"status": status, "commit": commit, "path": entry["path"]}
             if self.head() == parent:
                 raise EvidenceError("archive ref update failed without concurrent change")
         raise EvidenceError("archive ref changed too often; bounded retry exhausted")
