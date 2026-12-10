@@ -1,12 +1,15 @@
-# System architecture
+# Architecture
 
-Candidate baseline; not yet accepted. This collection owns the repository-wide structure, boundaries and lifecycle. Module internals are documented next to their source.
-
+Candidate baseline, not qualified.
 - [Repository structure](repository-structure.md)
 - [CI system architecture](ci.md)
-- [Merge and cleanup policy](merge-policy.md)
-- [Publication](publication.md)
+- [Configuration and decisions](configuration.md)
+- [Output architecture](outputs.md)
+- [Run evidence and logging](run-evidence.md)
+- [Merge and cleanup](merge-policy.md)
+- [Independent publication](publication.md)
 - [Hugo website](website.md)
+- [Multi-root planning](multi-root.md)
 - [Implementation ownership and distribution](distribution.md)
 
-Use the module index in the CI architecture to find the corresponding module documentation. A planned module is not an implemented capability.
+See [output requirements](../specifications/output-infrastructure.md) and [verification specification](../verification/output-infrastructure.md).

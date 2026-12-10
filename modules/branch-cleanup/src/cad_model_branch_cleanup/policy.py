@@ -6,7 +6,8 @@ from .config import CleanupConfig
 
 
 def is_temporary(branch: str, config: CleanupConfig) -> bool:
-    if branch in config.permanent:
+    if (branch in config.permanent or branch in {"build", "doc", "gh-pages", "log"}
+            or branch.startswith(("build/", "doc/", "log/", "snapshot/"))):
         return False
     return branch.startswith(config.temporary_prefixes)
 

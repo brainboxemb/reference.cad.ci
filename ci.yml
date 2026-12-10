@@ -12,7 +12,9 @@ branches:
     - release/
 generated:
   build_branch: build
+  doc_prefix: doc
   pages_branch: gh-pages
+  log_branch: log
 roots:
   modules: modules
   output: build

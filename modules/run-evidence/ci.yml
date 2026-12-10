@@ -1,0 +1,5 @@
+schema: 1
+id: run-evidence
+kind: python
+watch:
+  - .github/workflows/ci.yml

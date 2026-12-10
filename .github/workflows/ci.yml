@@ -39,7 +39,7 @@ jobs:
           PYTHONPATH: modules/ci/src
         run: python -m cad_reference_ci.module_checks plan --github-output "$GITHUB_OUTPUT"
 
-  policy:
+  modules:
     name: Module tests (${{ matrix.module }})
     needs: plan
     if: needs.plan.outputs.count != '0'
@@ -64,3 +64,6 @@ jobs:
           PYTHONPATH: modules/ci/src
           MODULE_ID: ${{ matrix.module }}
         run: python -m cad_reference_ci.module_checks run --module "$MODULE_ID"
+
+  pages:
+    uses: ./.github/workflows/pages.yml

@@ -9,7 +9,7 @@ Candidate standard. Reuse [portfolio documentation guidance](https://github.com/
 | .agents/skills/<name>/SKILL.md | Task-specific instructions, references and verification |
 | docs/dhf/ | Controlled architecture, specifications, verification, changes, risks, history |
 | docs/notes/ | Current plan, handoff, research, proposals, archive |
-| modules/ | Executable owners: ci, build, verification, merge-policy, branch-cleanup, pages, release |
+| modules/ | Executable owners: ci, build, verification, documentation, pages, run-evidence, merge-policy, branch-cleanup, release |
 | site/ | Hugo source, layouts and assets |
 | .github/workflows/ | Orchestration only |
 | ci.yml | Durable declarative CI policy |
