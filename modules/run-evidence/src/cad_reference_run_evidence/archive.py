@@ -194,8 +194,19 @@ class LocalArchive:
             if entry["path"] in paths:
                 raise EvidenceError("duplicate archive path")
             paths.add(entry["path"])
+        prior_map = self._invoke("cat-file", "-e", f"{parent}:scope-map.json")
+        if prior_map.returncode == 0:
+            declared = _json(self._blob(parent, "scope-map.json", _INDEX_LIMIT))
+            if (not isinstance(declared, dict) or not declared
+                    or any(self.scopes.get(workflow) != scope for workflow, scope in declared.items())):
+                raise EvidenceError("existing archive scope mapping cannot be changed")
+        else:
+            declared = {}
+            if any(_entry_scope(entry["path"], key) for key, entry in value["runs"].items()):
+                raise EvidenceError("scoped archive is missing its mapping")
         for scope, scoped in self._scope_indexes(value).items():
-            if scoped["runs"] and _json(self._blob(parent, f"{scope}/index.json", _INDEX_LIMIT)) != scoped:
+            if (scope in declared.values() or scoped["runs"]) and _json(
+                    self._blob(parent, f"{scope}/index.json", _INDEX_LIMIT)) != scoped:
                 raise EvidenceError("scope index differs from repository index")
         return value
 
@@ -252,6 +263,8 @@ class LocalArchive:
 
     def append(self, folder, *, retries=3):
         identity, manifest, entry, contents = load_candidate(folder)
+        if self.scopes and manifest.get("publication_profile") != "github-observed-metadata-only":
+            raise EvidenceError("scoped archive accepts public metadata only")
         entry = self._scoped_entry(manifest, entry)
         if type(retries) is not int or not 1 <= retries <= 5:
             raise EvidenceError("invalid retry limit")
@@ -280,6 +293,8 @@ class LocalArchive:
                 payloads.update({f"{entry['path']}/{path}": data for path, data in contents.items()})
                 status = "appended"
             indexes = {"index.json": index}
+            if self.scopes:
+                indexes["scope-map.json"] = self.scopes
             indexes.update({f"{scope}/index.json": value
                             for scope, value in self._scope_indexes(index).items()})
             for path, value in indexes.items():

@@ -134,6 +134,35 @@ class RemoteArchiveTests(unittest.TestCase):
         with self.assertRaises(EvidenceError):
             scoped.append(self.record(path=".github/workflows/scenario.yml"))
 
+    def test_scoped_mapping_is_stable_and_competing_writers_are_preserved(self):
+        scopes = (".github/workflows/ci.yml=_local_root",
+                  ".github/workflows/scenario.yml=fixtures/minimal")
+        scoped = RemoteArchive(str(self.remote), scopes=scopes)
+        ci, scenario = self.record(), self.record(124, path=".github/workflows/scenario.yml")
+        original = scoped._invoke
+        raced = False
+
+        def invoke(repo, *args):
+            nonlocal raced
+            if args[0] == "push" and not raced:
+                raced = True
+                RemoteArchive(str(self.remote), scopes=scopes).append(scenario)
+            return original(repo, *args)
+
+        with patch.object(scoped, "_invoke", side_effect=invoke):
+            result = scoped.append(ci)
+        self.assertTrue(raced)
+        index = json.loads(subprocess.check_output(
+            ["git", "-C", str(self.remote), "show", result["commit"] + ":index.json"]))
+        self.assertEqual({"42/123/1", "42/124/1"}, set(index["runs"]))
+        self.assertTrue(index["runs"]["42/123/1"]["path"].startswith("_local_root/"))
+        self.assertTrue(index["runs"]["42/124/1"]["path"].startswith("fixtures/minimal/"))
+        swapped = RemoteArchive(str(self.remote), scopes=(
+            ".github/workflows/ci.yml=fixtures/minimal",
+            ".github/workflows/scenario.yml=_local_root"))
+        with self.assertRaisesRegex(EvidenceError, "mapping cannot be changed"):
+            swapped.append(self.record(125))
+
     def test_scoped_repeat_can_migrate_without_new_record(self):
         ci = self.record()
         self.publisher.append(ci)
