@@ -1,0 +1,95 @@
+# Run evidence and logging infrastructure
+
+Status: candidate design, issue #9. One common evidence format across workflows and modules. This is diagnostic infrastructure, not a new execution framework or a substitute for qualification.
+
+## Coverage and ownership
+
+Every CI/build run and attempt must have an identity and final archive record, including failed, cancelled, timed-out, skipped and never-started jobs where GitHub reports them. Apply the same mechanism to Documentation, Pages, Merge Policy, Branch Cleanup and Release after the CI pilot. The collector itself is excluded from automatic collection to prevent recursion; its own failures are visible in Actions and the archive health report.
+
+Each executable owner emits records from decisions and work it already performs. The shared run-evidence module owns schema, capture helpers, validation, final collection, archive and human/agent views. GitHub is authoritative for workflow/job status and timestamps; modules are authoritative for their actual decisions and task measurements. A collector must not infer why a task was skipped if the producer did not record the reason.
+
+```mermaid
+flowchart TD
+    G[GitHub workflow event] --> I[Initialize run identity]
+    I --> C[Record requested and effective config]
+    C --> P[Record plan and decision reasons]
+    P --> J[Independent jobs and tasks]
+    J --> E[Per-job records and logs]
+    E --> A[Upload records even on failure when possible]
+    G --> F[GitHub completed-run event]
+    A --> F
+    F --> R[Trusted collector: exact attempt metadata and logs]
+    R --> V{Validate provenance and completeness}
+    V -->|Complete| L[Append run archive]
+    V -->|Missing or invalid data| M[Append partial record and missing reasons]
+    M --> H[Archive health and bounded recovery]
+    L --> S[Human summary and agent index]
+```
+
+A completed-run collector is necessary because the original run cannot know its final GitHub conclusion or reliably execute cleanup after cancellation. A trusted reconciliation dispatch repairs missed collection, expired/missing inputs being explicitly recorded. It does not rerun product work. First test the actual GitHub event and rerun semantics before enabling permanent writes.
+
+## Run identity and files
+
+Logical record root: log/<run-id>/<attempt>/ locally, runs/<run-id>/<attempt>/ in the proposed LOG ref. Never identify history only by branch, latest run or source SHA. Repository ID is part of the identity even when the archive is repository-local.
+
+| File | Authority and contents |
+|---|---|
+| manifest.json | Schema, repository name/ID, workflow path/revision, event, run ID, attempt, run URL, head ref/SHA, base ref/SHA if applicable, actual tested tree/commit when observed, intended scope, collector revision, GitHub conclusion, completeness, file inventory |
+| configuration.json | Requested source config identities and allowlisted effective values, branch policy, execution settings, reference version, runtime/dependency pins; source paths and digests |
+| plan.json | Resolved project/module/model/task/check inventory, prerequisite edges, expected outputs, full/focused/reuse mode and plan digest |
+| decisions.json | Ordered owner decisions with stable reason codes, affected item, selected/excluded outcome and linked inputs |
+| timing.json | GitHub workflow/job timestamps, queue and wall time, job duration sum, task spans, observed process/RPC counts where meaningful |
+| results.json | Per-project/module/task status, attempts, failure class, exit code where available, result/log references, missing expected records, reuse/publication receipts |
+| summary.md | Generated concise human report from those same records, not another authority |
+| jobs/<job-id>/ | Separate producer records and stdout/stderr references; never concurrent writes to one JSON file |
+| github/ | Raw GitHub job/workflow log archive or its verified storage reference and digest |
+
+A task uses a stable owner/project/task ID and a unique execution ID for repeated work. Task spans contain start/end UTC for correlation and monotonic elapsed seconds for duration. Record only observed values; unavailable fields are null with a reason. No invented measurements or success on missing evidence.
+
+### Example decision
+
+```json
+{
+  "sequence": 3,
+  "owner": "ci",
+  "subject": "project:cad",
+  "decision": "excluded",
+  "reason": "ROOT_UNCHANGED",
+  "inputs": ["plan.json#changed_paths", "configuration.json#roots"]
+}
+```
+
+Suggested reason codes: ROOT_CHANGED, ROOT_UNCHANGED, SHARED_CHANGE, FULL_REQUIRED, DOCS_ONLY, BRANCH_REJECTED, PREREQUISITE_FAILED, REUSE_ACCEPTED, REUSE_REJECTED, PUBLISH_ACCEPTED, PUBLISH_REJECTED. Code definitions and required fields become a versioned specification; messages are human explanations, not machine decision keys.
+
+### Timing semantics
+
+| Metric | Definition |
+|---|---|
+| Workflow wall | Final observed completion minus original run-attempt start; record source timestamps |
+| Queue | Observed job start minus job creation/queue timestamp when available; otherwise unknown |
+| Job sum | Sum of observed job durations; overlaps count, not wall time or billed minutes |
+| Task elapsed | Monotonic end minus start in producing process |
+| Preparation / execution / verification / publication | Named spans, may nest or overlap; do not sum inclusive spans as exclusive work |
+| Resource counters | Actual workers, process starts, API/RPC calls and artifact sizes when available |
+
+Use comparable workloads, config/runtime/reference identity and runner platform for performance comparisons. Collect timing from existing execution paths, not extra product executions.
+
+## Retention and storage decision
+
+Proposed pilot: append compact structured records to one protected LOG branch indefinitely (until an approved retention policy changes); retain raw per-attempt logs as compressed GitHub artifacts for 90 days or the repository's lower permitted limit. Keep raw archive hash, size, artifact ID, retention/expiry and availability in the durable record. After expiry mark raw logs unavailable; never claim their bytes are still retained. Archive collection failures must remain visible.
+
+This is a cost-controlled candidate, not an agreement to discard required long-term raw logs. Measure per-run structured and compressed sizes, projected monthly storage and retrieval effort during the pilot. Decide whether complete raw logs require a longer-lived archive before reference acceptance. Do not put unlimited verbose traces into Git by default or create an external logging service. Accepted product evidence remains governed by BUILD retention, independently of LOG.
+
+## Security and failure handling
+
+Capture only allowlisted effective configuration; do not dump process environments, tokens, credentials or arbitrary command arguments. Redact and bound raw logs before durable copying; GitHub masking alone is not proof of safe publication. Treat PR logs and artifacts as untrusted data. Privileged collector uses reviewed stable code, exact run/attempt API records, safe archive parsing and strict file/size limits; it does not check out or execute PR code. Fork and public-repository cases require explicit leakage review. Keep raw logs out of public Pages and agent projections by default.
+
+Use per-job immutable artifacts named by run/attempt/job, no shared file writes. Archive by compare-and-swap against the observed LOG ref; on concurrent append retry from the latest ref with a bounded retry count, preserving all other runs. Exact repeat is idempotent. Conflicting bytes for a finalized identity fail and require review; append a separate recovery receipt for later missing data, not silent replacement. Missing records yield partial/unknown, not success. Archive failures never trigger product publication or erase prior evidence.
+
+## Existing reusable inputs
+
+- [Catalog performance summary](https://github.com/brainboxemb/2026-011-04.cad.cbpf.catalog/blob/fd07d5d1d0341fcddc5ab5399551f2b74091ac26/modules/build/src/cad_model_build/performance_summary.py) already renders measured phase/worker/RPC data.
+- [Catalog verification history](https://github.com/brainboxemb/2026-011-04.cad.cbpf.catalog/blob/fd07d5d1d0341fcddc5ab5399551f2b74091ac26/modules/ci/src/cad_model_ci/verification_history.py) already binds GitHub attempt and artifact identity.
+- [CBPF qualification architecture](https://github.com/brainboxemb/lib.py.cad.cbpf/blob/bc3064d91210dbbad967da9184786a335ed24f28/docs/dhf/architecture/development.md) already records resolved plan, actual checks, environment and reuse receipts.
+
+Reuse these records and adapters where possible. First implement the minimum capture/collector slice in the test repository; no external service, new test framework or generic tracing dependency.

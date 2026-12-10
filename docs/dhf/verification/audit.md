@@ -15,5 +15,7 @@ Record target repository, branch, exact SHA, reference revision, profile, review
 | AUD-09 | Security | Least privilege, untrusted PR isolation, protected publication |
 | AUD-10 | Reuse/drift | Pinned reference, justified exceptions, no duplicated mechanism |
 | AUD-11 | Releases | Exact qualified source, immutable tag and evidence |
+| AUD-12 | Run evidence | Exact run/attempt, configuration, decisions, timings, failure/cancellation, completeness, retention and safe retrieval |
+| AUD-13 | Independent outputs | BUILD, DOC, PAGES and LOG ownership, exact upstream identity, independent refresh and failure isolation |
 
 Perform static inspection first, run cheapest reliable checks, then live acceptance in isolated test repository. Report failures separately from unverified cases. Do not mark reference or consumers compliant before evidence exists.

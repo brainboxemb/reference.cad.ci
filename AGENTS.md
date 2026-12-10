@@ -7,6 +7,7 @@ Shared guidance: [BrainboxEmb agent entrypoint](https://github.com/brainboxemb/b
 ## Task routing
 - CI/build: [CI architecture](docs/dhf/architecture/ci.md), [CI skill](.agents/skills/ci-change/SKILL.md).
 - Integration/cleanup: [merge and cleanup](docs/dhf/architecture/merge-policy.md).
+- Output/evidence: [output architecture](docs/dhf/architecture/outputs.md), [run evidence](docs/dhf/architecture/run-evidence.md), [configuration](docs/dhf/architecture/configuration.md).
 - Pages/Hugo: [publication](docs/dhf/architecture/publication.md), [style](docs/dhf/architecture/website.md).
 - Audits: [audit criteria](docs/dhf/verification/audit.md), [audit skill](.agents/skills/repository-audit/SKILL.md).
 - Documentation: [repository structure](docs/dhf/architecture/repository-structure.md).

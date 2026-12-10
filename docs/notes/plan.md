@@ -12,3 +12,7 @@ Status: I001 bootstrap in progress. No executable reference accepted.
 9. I009+: qualify templates and migrate three consumers independently.
 
 Open: canonical plan lane (SCPF main vs CBPF dev); TEST authorization/retention; cross-agent skill discovery; reference sharing mechanism; light/integrated profile exceptions. Preserve meta authority. Do not enable mutating workflow until test evidence exists.
+
+## Current priority — issue #9
+
+Hold further product execution expansion. Review independent BUILD/DOC/PAGES/LOG architecture, configuration and run evidence. After owner review, prove the smallest read-only collector and output-isolation pilot in the test repository, then qualify trusted writes. Reconcile PRs #2, #4, #6 and #8 before integration. No production changes. Detailed acceptance: ../dhf/verification/output-infrastructure.md.
