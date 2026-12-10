@@ -40,7 +40,7 @@ def _ref(value):
     return isinstance(value, str) and _REF.fullmatch(value) and ".." not in value
 
 
-def decode_archive(data, digest):
+def decode_archive(data, digest, member="receipt.json"):
     _require(len(data) <= MAX_ARCHIVE, "receipt archive too large")
     _require(digest == "sha256:" + hashlib.sha256(data).hexdigest(), "artifact digest mismatch")
     try:
@@ -48,7 +48,7 @@ def decode_archive(data, digest):
             members = archive.infolist()
             _require(len(members) == 1, "unexpected receipt archive members")
             item = members[0]
-            _require(item.filename == "receipt.json" and not item.is_dir()
+            _require(item.filename == member and not item.is_dir()
                      and not stat.S_ISLNK(item.external_attr >> 16)
                      and not item.flag_bits & 1 and item.file_size <= MAX_RECEIPT,
                      "invalid receipt archive member")
@@ -62,8 +62,8 @@ def decode_archive(data, digest):
         raise EvidenceError("invalid receipt archive or JSON") from None
 
 
-def select_artifact(run, artifacts):
-    name = f"producer-receipt-{run['id']}-{run['run_attempt']}-run-evidence"
+def select_artifact(run, artifacts, *, kind="producer-receipt", owner="run-evidence"):
+    name = f"{kind}-{run['id']}-{run['run_attempt']}-{owner}"
     matches = [a for a in artifacts if a.get("name") == name]
     if not matches:
         return None

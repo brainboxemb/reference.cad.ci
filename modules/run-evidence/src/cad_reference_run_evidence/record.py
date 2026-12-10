@@ -224,7 +224,8 @@ def write_candidate(root: Path, records: dict, collector_revision: str) -> Path:
         f"observed job duration sum: {timing['job_sum_seconds']} s "
         "(parallel jobs overlap).\n\n"
         f"Producer receipt: {manifest.get('producer_receipt', {}).get('availability', 'not-requested')}. "
-        "Effective configuration, plan, decisions and task results have not been collected. "
+        f"Host plan: {manifest.get('host_plan', {}).get('availability', 'not-requested')}. "
+        "Full effective configuration, full plan coverage and task results remain incomplete. "
         "Raw logs are not retained by this pilot. This is diagnostic evidence, not product acceptance.\n"
     )
     payloads["summary.md"] = summary.encode()

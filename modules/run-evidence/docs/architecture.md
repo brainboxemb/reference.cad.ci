@@ -20,3 +20,7 @@ The collector currently creates local candidates only and marks all records part
 ## Receipt ingestion
 
 [receipt.py](../src/cad_reference_run_evidence/receipt.py) validates a unique attempt-named artifact against GitHub run metadata, the API digest and a bounded single JSON member. No extraction or execution. Original event and requested configuration remain producer-reported, not independently verified qualification evidence. The collector stores them in producer-receipt.json and configuration.json, retaining explicit missing effective configuration and historical verification fields. Missing, rejected and unavailable receipts do not erase the run record. Pilot uses the existing run-evidence receipt owner suffix; full multi-job collection and provenance verification remain open.
+
+## Actual host-plan ingestion
+
+[host_plan.py](../src/cad_reference_run_evidence/host_plan.py) ingests the CI owner's attempt-named host plan artifact using the same bounded archive/digest transport as the original event receipt. Validate owner, source, paths, project inventory, decision and effective-configuration consistency, matrix and digest. Populate configuration.json, plan.json, decisions.json and planning time in timing.json without rerunning planning. Values are diagnostic producer reports, not acceptance. Full repository coverage and actual task results remain explicitly missing. The first pilot supports exact head checkouts only and one host-plan owner.

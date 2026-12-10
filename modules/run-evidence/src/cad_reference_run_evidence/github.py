@@ -78,7 +78,7 @@ class GitHub:
                 raise EvidenceError("incomplete job inventory")
         raise EvidenceError("job inventory exceeded bounded pagination")
 
-    def receipt_artifact(self, run):
+    def receipt_artifact(self, run, *, kind="producer-receipt", owner="run-evidence"):
         """Read a unique, attempt-named artifact from the exact run inventory."""
         rows, total = [], None
         for page in range(1, 101):
@@ -90,7 +90,7 @@ class GitHub:
             total = count
             rows.extend(items)
             if len(rows) == total:
-                return select_artifact(run, rows)
+                return select_artifact(run, rows, kind=kind, owner=owner)
             if len(rows) > total or not items:
                 raise EvidenceError("incomplete artifact inventory")
         raise EvidenceError("artifact inventory exceeded bounded pagination")
