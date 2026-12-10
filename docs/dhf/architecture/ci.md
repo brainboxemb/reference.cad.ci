@@ -25,6 +25,14 @@ flowchart LR
 
 A Job contains the selected tests, source revision, configuration hashes and scheduler. The CI runner executes the tests and records their exit codes. A skipped task starts no process. Independent tasks may run concurrently on one runner. See [Jobs](jobs.md) and [configuration](configuration.md).
 
+## Python entrypoint
+
+`cad_reference_ci.ci.run_job(root, project, job_id, request, output)` is the top-level entrypoint for an explicit Job. The request contains the action, scheduler and selected tasks. The runner calls the Job planning and execution module; the execution module calls the Python test process runner. The same entrypoint can be called from Python or through `python -m cad_reference_ci.ci`.
+
+Only the test action is implemented. Unsupported actions are rejected before execution. Build and publication are not simulated as implemented CI actions.
+
+The reference has no Scenario-specific code. An independent test can use Python's `unittest.mock` to replace the external test process call. Ordered mock responses and expected calls belong to the Scenario, not the Job plan. The runner still resolves the real configuration, applies selection, executes the scheduler and writes task results. Real-process tests remain separate from mocked-process tests.
+
 ## Reference repository and consumers
 
 The reference repository runs its source tests through its own [local CI module](../../../_local_root/README.md). Its documentation workflow is separate. Neither uses the distributed consumer CI to qualify its own source.

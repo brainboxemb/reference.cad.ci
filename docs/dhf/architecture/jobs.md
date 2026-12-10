@@ -1,6 +1,6 @@
 # Jobs and task execution
 
-A Job is a resolved Test Plan, not a workflow language. It describes selected owner-local tasks, exact source revision, configuration hashes and scheduling constraints. A Run is a concrete GitHub workflow execution; an attempt is one execution of that Run. A Scenario belongs to the independent test repository and selects a Job and expected results.
+A Job is a resolved plan for a CI action. The top-level Python entrypoint is described in [CI architecture](ci.md). It describes selected owner-local tasks, exact source revision, configuration hashes and scheduling constraints. A Run is a concrete GitHub workflow execution; an attempt is one execution of that Run. A Scenario belongs to the independent test repository and selects a Job and expected results.
 
 ```mermaid
 flowchart LR
