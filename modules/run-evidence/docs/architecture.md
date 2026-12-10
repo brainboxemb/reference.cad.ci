@@ -15,7 +15,7 @@ The collector currently creates local candidates only and marks all records part
 
 ## Producer receipt pilot
 
-[capture.py](../src/cad_reference_run_evidence/capture.py) records the original GitHub event PR head/base, checked-out commit and tree, event SHA, workflow source identity and requested tracked configuration paths/digests. It explicitly distinguishes PR head from synthetic merge checkout; never retains the raw event, environment or config content. The collector does not yet ingest this receipt; effective configuration, resolved plan and reasons must come from the CI owner. [Tests](../tests/test_capture.py) verify exact identity, dirty configuration rejection and data minimization.
+[capture.py](../src/cad_reference_run_evidence/capture.py) records the original GitHub event PR head/base, checked-out commit and tree, event SHA, workflow source identity and requested tracked configuration paths/digests. It explicitly distinguishes PR head from synthetic merge checkout; never retains the raw event, environment or config content. The collector can ingest this receipt as producer-reported diagnostic evidence; effective configuration, resolved plan and reasons must come from the CI owner. [Tests](../tests/test_capture.py) verify exact identity, dirty configuration rejection and data minimization.
 
 ## Receipt ingestion
 
