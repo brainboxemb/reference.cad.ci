@@ -88,6 +88,61 @@ class RemoteArchiveTests(unittest.TestCase):
                                           two["commit"]+"^"], text=True).strip()
         self.assertEqual(one["commit"], parent)
 
+    def test_scoped_archive_migrates_existing_flat_records(self):
+        ci = self.record()
+        scenario = self.record(124, path=".github/workflows/scenario.yml")
+        one = self.publisher.append(ci)
+        two = self.publisher.append(scenario)
+        scopes = (".github/workflows/ci.yml=_local_root",
+                  ".github/workflows/scenario.yml=fixtures/minimal")
+        scoped = RemoteArchive(str(self.remote), scopes=scopes)
+        three = scoped.append(self.record(125))
+        self.assertEqual("appended", three["status"])
+
+        def read(path, commit=three["commit"]):
+            return subprocess.check_output(["git", "-C", str(self.remote), "show",
+                                           f"{commit}:{path}"])
+
+        index = json.loads(read("index.json"))
+        for key, scope, previous, original in (
+                ("42/123/1", "_local_root", one, ci),
+                ("42/124/1", "fixtures/minimal", two, scenario)):
+            entry = index["runs"][key]
+            self.assertEqual(scope + "/" + previous["path"], entry["path"])
+            for file in original.iterdir():
+                self.assertEqual(file.read_bytes(), read(entry["path"] + "/" + file.name))
+                self.assertEqual(file.read_bytes(), read(previous["path"] + "/" + file.name,
+                                                        previous["commit"]))
+        self.assertEqual({"42/123/1", "42/125/1"},
+                         set(json.loads(read("_local_root/index.json"))["runs"]))
+        self.assertEqual({"42/124/1"},
+                         set(json.loads(read("fixtures/minimal/index.json"))["runs"]))
+        paths = subprocess.check_output(["git", "-C", str(self.remote), "ls-tree", "-r",
+                                         "--name-only", three["commit"]], text=True)
+        self.assertFalse(any(path.startswith("runs/") for path in paths.splitlines()))
+        self.assertEqual("unchanged", scoped.append(ci)["status"])
+        with self.assertRaises(EvidenceError):
+            self.publisher.append(self.record(126))
+
+    def test_scoped_archive_rejects_bad_mapping_and_unknown_workflow(self):
+        for scopes in ((".github/workflows/ci.yml=../escape",),
+                       (".github/workflows/ci.yml=_local_root",
+                        ".github/workflows/ci.yml=fixtures/minimal")):
+            with self.assertRaises(EvidenceError):
+                RemoteArchive(str(self.remote), scopes=scopes)
+        scoped = RemoteArchive(str(self.remote), scopes=(".github/workflows/ci.yml=_local_root",))
+        with self.assertRaises(EvidenceError):
+            scoped.append(self.record(path=".github/workflows/scenario.yml"))
+
+    def test_scoped_repeat_can_migrate_without_new_record(self):
+        ci = self.record()
+        self.publisher.append(ci)
+        scoped = RemoteArchive(str(self.remote), scopes=(".github/workflows/ci.yml=_local_root",))
+        result = scoped.append(ci)
+        self.assertEqual("migrated", result["status"])
+        self.assertTrue(result["path"].startswith("_local_root/runs/"))
+        self.assertEqual("unchanged", scoped.append(ci)["status"])
+
     def test_remote_competing_writer_is_preserved(self):
         one, two = self.record(), self.record(124)
         original = self.publisher._invoke

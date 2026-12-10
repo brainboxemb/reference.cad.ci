@@ -15,7 +15,7 @@ import re
 import subprocess
 import tempfile
 
-from .archive import LocalArchive
+from .archive import LocalArchive, scope_mapping
 from .github import GitHub
 from .job_results import ingest_job
 from .record import EvidenceError, normalize, positive, repository_name, utc, write_candidate
@@ -61,9 +61,11 @@ def public_record(repository, run_id, attempt, run, jobs, *, jobs_complete=True)
 class RemoteArchive:
     """Append to one exact remote LOG ref with the CBPF lease pattern."""
 
-    def __init__(self, remote, *, env=None):
+    def __init__(self, remote, *, env=None, scopes=()):
         self.remote = remote
         self.env = env
+        self.scopes = tuple(scopes)
+        scope_mapping(self.scopes)
         if not isinstance(remote, str) or not remote or remote.startswith("-"):
             raise EvidenceError("invalid archive remote")
 
@@ -98,7 +100,7 @@ class RemoteArchive:
                                          f"{_REF}:{_REF}")
                     if fetch.returncode:
                         raise EvidenceError("cannot fetch remote LOG ref")
-                archive = LocalArchive(repo)
+                archive = LocalArchive(repo, scopes=self.scopes)
                 if archive.head() != parent:
                     continue
                 result = archive.append(folder)
@@ -193,6 +195,7 @@ def main():
     parser.add_argument("--collector-revision", required=True)
     parser.add_argument("--publish", action="store_true")
     parser.add_argument("--collect-job", action="store_true")
+    parser.add_argument("--archive-scope", action="append", default=[], metavar="WORKFLOW=PATH")
     parser.add_argument("--output", type=Path, default=Path("log"))
     args = parser.parse_args()
     repository = repository_name(args.repository)
@@ -221,7 +224,8 @@ def main():
                GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
                GIT_CONFIG_VALUE_0="AUTHORIZATION: basic " +
                base64.b64encode(("x-access-token:" + token).encode()).decode())
-    publisher = RemoteArchive(f"https://github.com/{repository}.git", env=env)
+    publisher = RemoteArchive(f"https://github.com/{repository}.git", env=env,
+                              scopes=args.archive_scope)
     result = append_metadata(publisher, metadata, args.collector_revision)
     print(json.dumps(result, sort_keys=True))
 
