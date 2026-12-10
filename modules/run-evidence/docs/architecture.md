@@ -1,0 +1,14 @@
+# Run evidence module architecture
+
+Candidate first slice of [run evidence](../../../docs/dhf/architecture/run-evidence.md). No mutating GitHub operations.
+
+| Source | Responsibility |
+|---|---|
+| [github.py](../src/cad_reference_run_evidence/github.py) | Read exact attempt and paginated jobs; optional bounded raw archive observation |
+| [record.py](../src/cad_reference_run_evidence/record.py) | Validate identity, derive recognizable name, normalize observed timing and outcomes, stage manifest and summary |
+| [__main__.py](../src/cad_reference_run_evidence/__main__.py) | Read-only CLI |
+| [Tests](../tests/) | Independent fixture cases for name, identity, timings, missing data and archive |
+
+The GitHub API exposes run_started_at and updated_at for a completed attempt. The latter is a completion proxy, explicitly recorded as such; no dedicated final completion timestamp is fabricated. A rerun cannot use the original run's creation time as its start. Job duration sum includes overlaps. PR association is matched by exact head/repository identity; absent or ambiguous association gives pr_unknown. Permanent lane labels are derived from push/dispatch source branch. Authorized TEST classification needs a future purpose receipt; not inferred from arbitrary inputs.
+
+The collector currently creates local candidates only and marks all records partial: configuration, plan, decisions, producer results, tested tree and exact workflow revision are not yet collected. It observes but never retains raw log contents; no secret redaction or public archive acceptance is claimed. Missing job inventory is recorded as incomplete. Producer capture, completed-run event, durable append, reconciliation, raw retention and TEST receipt are subsequent slices.

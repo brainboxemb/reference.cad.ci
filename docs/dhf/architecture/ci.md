@@ -11,7 +11,7 @@ Candidate requirements; not executable qualification. Base: SCPF and legacy cata
 | modules/verification | Product and infrastructure checks |
 | modules/documentation | Controlled source/evidence projection for human and agent consumers |
 | modules/pages | Hugo rendering, verification and site publication |
-| modules/run-evidence | Common run record, capture, collection and archive (candidate name) |
+| modules/run-evidence | Common run record, capture, collection and archive; [pilot module architecture](../../../modules/run-evidence/docs/architecture.md) |
 | modules/merge-policy | Authorized integration and strategy |
 | modules/branch-cleanup | Safe cleanup |
 | modules/release | Versioned snapshot and release |

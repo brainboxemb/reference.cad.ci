@@ -47,6 +47,7 @@ Timestamp is the observed attempt start in UTC, to second precision. Duration is
 | dev | Permanent DEV operation |
 | exp | Permanent EXP operation |
 | test | Authorized TEST operation, not ordinary PR feedback |
+| pr_unknown | PR event with no uniquely verified PR association |
 | other | Other or unresolvable operation |
 
 Examples (illustrative, not actual archived runs):
@@ -97,7 +98,7 @@ Suggested reason codes: ROOT_CHANGED, ROOT_UNCHANGED, SHARED_CHANGE, FULL_REQUIR
 
 | Metric | Definition |
 |---|---|
-| Workflow wall | Final observed completion minus original run-attempt start; record source timestamps |
+| Workflow wall | Final observed completion minus run-attempt start; where GitHub exposes only completed-attempt updated_at, label it a completion proxy and record source timestamps |
 | Queue | Observed job start minus job creation/queue timestamp when available; otherwise unknown |
 | Job sum | Sum of observed job durations; overlaps count, not wall time or billed minutes |
 | Task elapsed | Monotonic end minus start in producing process |
@@ -125,3 +126,5 @@ Use per-job immutable artifacts named by run/attempt/job, no shared file writes.
 - [CBPF qualification architecture](https://github.com/brainboxemb/lib.py.cad.cbpf/blob/bc3064d91210dbbad967da9184786a335ed24f28/docs/dhf/architecture/development.md) already records resolved plan, actual checks, environment and reuse receipts.
 
 Reuse these records and adapters where possible. First implement the minimum capture/collector slice in the test repository; no external service, new test framework or generic tracing dependency.
+
+First implementation: [run-evidence module](../../../modules/run-evidence/docs/architecture.md). The initial read-only pilot uses a completed-attempt API timing proxy, explicitly labels partial records and observes raw ZIP size/hash without retaining the bytes. TEST purpose receipt, producer instrumentation and durable retention remain open.
