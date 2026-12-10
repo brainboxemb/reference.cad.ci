@@ -1,0 +1,3 @@
+# Remote LOG publication pilot — issue #9
+
+Local archive qualification passed (42 reference tests, 8 independent run/archive checks). Owner approved one LOG branch per repository. Add remote compare-and-swap transport and conservative API-observed public metadata projection. Do not copy untrusted PR artifacts or raw logs into public Git. Real remote concurrency and denial tests use isolated local Git remotes. The test repository LOG branch is initialized with an empty index; actual automatic collection requires a reviewed default-branch workflow and a qualified security boundary. Do not bypass source integration policy.
