@@ -29,15 +29,15 @@ A Job contains the selected tests, source revision, configuration hashes and sch
 
 `cad_reference_ci.ci.run_job(root, project, job_id, request, output)` is the top-level entrypoint for an explicit Job. The request contains the action, scheduler and selected tasks. The runner calls the Job planning and execution module; the execution module calls the Python test process runner. The same entrypoint can be called from Python or through `python -m cad_reference_ci.ci`.
 
-Only the test action is implemented. Unsupported actions are rejected before execution. Build and publication are not simulated as implemented CI actions.
+The explicit Job entrypoint supports the test action. The same Python module also runs all shared-module Unit Tests through `python -m cad_reference_ci.ci --modules`. Module discovery, Job execution and the common test process runner are separate modules. Unsupported Job actions are rejected. Build and publication are not implemented through this entrypoint.
 
-The reference has no Scenario-specific code. An independent test can use Python's `unittest.mock` to replace the external test process call. Ordered mock responses and expected calls belong to the Scenario, not the Job plan. The runner still resolves the real configuration, applies selection, executes the scheduler and writes task results. Real-process tests remain separate from mocked-process tests.
+The reference has no Scenario-specific code. An independent test can use Python's `unittest.mock` to replace the external test process call. Ordered mock responses and expected calls belong to the Scenario, not the Job plan. The runner still resolves the real configuration, applies selection, executes the scheduler and writes task results. A failed test or a process-start error fails the task, but other independent selected tasks still run. The same process call is used for shared-module tests. Real-process tests remain separate from mocked-process tests.
 
 ## Reference repository and consumers
 
 The reference repository runs its source tests through its own [local CI module](../../../_local_root/README.md). Its documentation workflow is separate. Neither uses the distributed consumer CI to qualify its own source.
 
-Consumer workflow templates are in [workflows](../../../workflows/). The consumer CI discovers Python modules from their ci.yml files and runs their tests. A separate Pages workflow builds the four website fixtures. The test repository installs reference files into isolated consumer roots and tests those copies.
+Consumer workflow templates are in [workflows](../../../workflows/). The consumer CI calls the Python entrypoint once. It discovers modules from their ci.yml files, installs their combined dependencies once and executes their tests on one runner. Independent tests continue after a test failure; CI exits unsuccessfully if any fails. A separate Pages workflow builds the four website fixtures. The test repository installs reference files into isolated consumer roots and tests those copies.
 
 Reference PR Checks target main. Consumer workflows retain the main, dev and exp branch model. These are different repository policies.
 

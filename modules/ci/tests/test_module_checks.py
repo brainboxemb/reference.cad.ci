@@ -11,6 +11,7 @@ import unittest
 
 from cad_reference_ci.items import discover_modules, select
 from cad_reference_ci.module_checks import plan
+from cad_reference_ci.ci import run_modules
 from cad_reference_ci.roots import ConfigError, load_roots
 from cad_reference_ci.runner import execute, selected_dependencies
 
@@ -56,6 +57,19 @@ class ModuleChecks(unittest.TestCase):
             str(self.repo / "shared/b/src")))
         with self.assertRaises(ConfigError):
             select(modules, ("missing",))
+
+    def test_top_level_runner_continues_after_module_failure(self):
+        self.module("c")
+        for failure in (subprocess.CalledProcessError(1, ["python"]), FileNotFoundError("python")):
+            with self.subTest(failure=type(failure).__name__), \
+                    patch("cad_reference_ci.runner.install_dependencies", autospec=True) as install, \
+                    patch("cad_reference_ci.runner.execute_python_tests", autospec=True,
+                          side_effect=[None, failure, None]) as run:
+                with self.assertRaises(type(failure)):
+                    run_modules(self.repo)
+                install.assert_called_once_with(("PyYAML==6.0.2",))
+                self.assertEqual(["a", "b", "c"], [call.args[0].parent.name
+                                                   for call in run.call_args_list])
 
     def test_symlink_module_is_rejected(self):
         try:

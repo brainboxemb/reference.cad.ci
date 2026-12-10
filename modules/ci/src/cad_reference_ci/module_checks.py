@@ -14,14 +14,20 @@ def plan(repo: Path) -> dict:
     return {"include": [{"module": item.id} for item in modules]}
 
 
+def run(repo: Path, module_ids=None):
+    """Run selected shared modules in one environment."""
+    modules = discover_modules(repo, load_roots(repo))
+    execute(select(modules, module_ids))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repository", type=Path, default=Path("."))
     commands = parser.add_subparsers(dest="command", required=True)
     discover = commands.add_parser("plan")
     discover.add_argument("--github-output", type=Path)
-    run = commands.add_parser("run")
-    run.add_argument("--module", required=True)
+    execute_parser = commands.add_parser("run")
+    execute_parser.add_argument("--module", required=True)
     args = parser.parse_args()
     if args.command == "plan":
         matrix = plan(args.repository)
@@ -31,8 +37,7 @@ def main():
                 stream.write("matrix=" + json.dumps(matrix, separators=(",", ":")) + "\n")
                 stream.write("count=" + str(len(matrix["include"])) + "\n")
     else:
-        modules = discover_modules(args.repository, load_roots(args.repository))
-        execute(select(modules, (args.module,)))
+        run(args.repository, (args.module,))
 
 
 if __name__ == "__main__":

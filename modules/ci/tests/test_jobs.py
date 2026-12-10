@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from cad_reference_ci.jobs import execute_job, execute_task, matrix, resolve, verify
 from cad_reference_ci.roots import ConfigError
@@ -122,6 +123,19 @@ class JobTests(unittest.TestCase):
                     for ident in ("a", "b", "c")])
                 with self.assertRaises(ConfigError):
                     execute_job(self.repo, job, output)
+
+    def test_process_start_failure_does_not_skip_other_tasks(self):
+        requested = [{"id": name, "task": "pass", "selected": True} for name in ("a", "b", "c")]
+        job = self.plan(requested)
+        out = self.repo / "process-error"
+        with patch("cad_reference_ci.runner.execute_python_tests", autospec=True,
+                   side_effect=[None, FileNotFoundError("python"), None]) as run:
+            result = execute_job(self.repo, job, out)
+        self.assertEqual(3, run.call_count)
+        self.assertEqual("failure", result["conclusion"])
+        self.assertEqual([0, 1, 0], [json.loads(
+            (out / ident / "task-result.json").read_text())["exit_code"]
+            for ident in ("a", "b", "c")])
 
     def test_standalone_consumer_root_uses_no_parent_configuration(self):
         root = self.repo / "roots/minimal"

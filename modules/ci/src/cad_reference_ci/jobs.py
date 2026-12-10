@@ -11,11 +11,12 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import sys
 from time import perf_counter
 from concurrent.futures import ThreadPoolExecutor
 
 from .roots import ConfigError, ProjectRoot, _ID, contained, load_roots, mapping, relative
-from .runner import execute_python_tests
+from . import runner
 
 _SHA = re.compile(r"[0-9a-f]{40}")
 _PATTERN = re.compile(r"test_[a-zA-Z0-9_]+\.py")
@@ -156,13 +157,16 @@ def _execute_task(repo, job, task_id, output):
             status, code = "skipped", 0
         else:
             owner = job["owner"]
+            source = contained(repo, relative(owner["source"]))
+            tests = contained(repo, relative(owner["tests"]))
+            cwd = repo if owner["root"] == "." else contained(repo, relative(owner["root"]))
             try:
-                execute_python_tests(contained(repo, relative(owner["source"])),
-                                     contained(repo, relative(owner["tests"])),
-                                     cwd=repo if owner["root"] == "." else contained(repo, relative(owner["root"])),
-                                     pattern=task["test"])
+                runner.execute_python_tests(source, tests, cwd=cwd, pattern=task["test"])
             except subprocess.CalledProcessError as exc:
                 code = exc.returncode if exc.returncode > 0 else 1
+            except OSError as exc:
+                print(f"Task {task_id} could not start: {exc}", file=sys.stderr, flush=True)
+                code = 1
             else:
                 status, code = "success", 0
     finally:

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from time import perf_counter
 
-from . import jobs
+from . import jobs, module_checks
 from .roots import ConfigError
 
 
@@ -33,14 +33,28 @@ def run_job(root, project, job_id, request, output):
     return {"plan": plan, "plan_seconds": plan_seconds, **result}
 
 
+def run_modules(root):
+    """Run all configured shared-module Unit Tests on one runner."""
+    module_checks.run(Path(root).resolve())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--project", required=True)
-    parser.add_argument("--id", required=True)
-    parser.add_argument("--request", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--modules", action="store_true", help="Run all configured shared-module tests")
+    parser.add_argument("--project")
+    parser.add_argument("--id")
+    parser.add_argument("--request", type=Path)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    fields = (args.project, args.id, args.request, args.output)
+    if args.modules:
+        if any(value is not None for value in fields):
+            parser.error("--modules cannot be combined with Job options")
+        run_modules(args.root)
+        return 0
+    if any(value is None for value in fields):
+        parser.error("Job execution requires --project, --id, --request and --output")
     request = json.loads(args.request.read_text(encoding="utf-8"))
     result = run_job(args.root, args.project, args.id, request, args.output)
     return int(result["conclusion"] != "success")
