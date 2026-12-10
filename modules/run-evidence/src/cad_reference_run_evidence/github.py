@@ -80,6 +80,10 @@ class GitHub:
 
     def receipt_artifact(self, run, *, kind="producer-receipt", owner="run-evidence"):
         """Read a unique, attempt-named artifact from the exact run inventory."""
+        return select_artifact(run, self.artifacts(run), kind=kind, owner=owner)
+
+    def artifacts(self, run):
+        """Return the bounded exact run artifact inventory."""
         rows, total = [], None
         for page in range(1, 101):
             data = self.json(f"actions/runs/{positive(run['id'])}/artifacts?per_page=100&page={page}")
@@ -90,7 +94,7 @@ class GitHub:
             total = count
             rows.extend(items)
             if len(rows) == total:
-                return select_artifact(run, rows, kind=kind, owner=owner)
+                return rows
             if len(rows) > total or not items:
                 raise EvidenceError("incomplete artifact inventory")
         raise EvidenceError("artifact inventory exceeded bounded pagination")

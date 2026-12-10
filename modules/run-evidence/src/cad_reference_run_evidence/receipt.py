@@ -64,6 +64,11 @@ def decode_archive(data, digest, member="receipt.json"):
 
 def select_artifact(run, artifacts, *, kind="producer-receipt", owner="run-evidence"):
     name = f"{kind}-{run['id']}-{run['run_attempt']}-{owner}"
+    return select_named_artifact(run, artifacts, name)
+
+
+def select_named_artifact(run, artifacts, name):
+    """Validate a unique exact run-linked artifact selected by its expected name."""
     matches = [a for a in artifacts if a.get("name") == name]
     if not matches:
         return None

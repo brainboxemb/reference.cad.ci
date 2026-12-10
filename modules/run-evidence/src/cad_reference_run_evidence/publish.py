@@ -16,6 +16,7 @@ import tempfile
 
 from .archive import LocalArchive
 from .github import GitHub
+from .job_results import ingest_job
 from .record import EvidenceError, normalize, positive, repository_name, utc, write_candidate
 
 _REF = "refs/heads/log"
@@ -164,8 +165,11 @@ def main():
     parser.add_argument("--attempt", type=int, required=True)
     parser.add_argument("--collector-revision", required=True)
     parser.add_argument("--publish", action="store_true")
+    parser.add_argument("--collect-job", action="store_true")
     parser.add_argument("--output", type=Path, default=Path("log"))
     args = parser.parse_args()
+    if args.publish and args.collect_job:
+        raise EvidenceError("producer Job data is only allowed in read-only diagnostics")
     repository = repository_name(args.repository)
     if repository != os.environ.get("GITHUB_REPOSITORY"):
         raise EvidenceError("collector may only target its own repository")
@@ -180,6 +184,18 @@ def main():
     token = os.environ.get("GH_TOKEN")
     client = GitHub(repository, token)
     records = collect_public(client, repository, args.run_id, args.attempt)
+    if args.collect_job and records["manifest.json"]["workflow_path"] == ".github/workflows/scenario.yml":
+        # Separate read-only diagnostic projection. Never passed to RemoteArchive.
+        run = client.attempt(args.run_id, args.attempt)
+        try:
+            jobs = client.jobs(args.run_id, args.attempt)
+        except EvidenceError:
+            jobs = []
+        try:
+            ingest_job(records, run, jobs, client)
+        except EvidenceError:
+            records["manifest.json"]["job_plan"] = {"availability": "rejected-or-unavailable"}
+        records["manifest.json"]["publication_profile"] = "read-only-job-diagnostics"
     folder = write_candidate(args.output, records, args.collector_revision)
     if not args.publish:
         print(folder)
