@@ -1,0 +1,78 @@
+"""Actual subprocess host checks on separate project roots."""
+
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+import unittest
+
+from cad_reference_ci.project_checks import plan, run
+from cad_reference_ci.roots import ConfigError
+
+
+class ProjectChecks(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name)
+        (self.repo / "ci.yml").write_text(
+            "schema: 1\nroots:\n  modules: modules\n  output: build\n"
+            "  projects:\n    lib: lib\n    tool: tool\n    cad: cad\n")
+        for name, profile in (("lib", "library"), ("tool", "tool"), ("cad", "catalog")):
+            root = self.repo / name
+            (root / "src").mkdir(parents=True)
+            (root / "tests").mkdir()
+            (root / "ci.yml").write_text(
+                f"schema: 1\nprofile: {profile}\nroots:\n  source: src\n"
+                + ("  tests: tests\n" if name != "cad" else ""))
+            (root / "build.yml").write_text("schema: 1\ntasks: [test]\n")
+            (root / "src" / "fixture.py").write_text(f"VALUE = {1 if name == 'lib' else 2}\n")
+            (root / "tests" / "test_fixture.py").write_text(
+                "import unittest\nfrom fixture import VALUE\n"
+                "class Check(unittest.TestCase):\n"
+                "    def test_value(self):\n"
+                f"        self.assertEqual(VALUE, {1 if name == 'lib' else 2})\n")
+        self.git("init", "-q")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Fixture")
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True)
+
+    def test_discovered_local_host_checks_and_uncovered_root(self):
+        self.assertEqual(
+            {"include": [{"project": "lib"}, {"project": "tool"}],
+             "without_host_tests": ["cad"]}, plan(self.repo))
+        self.assertEqual({"include": [{"project": "tool"}], "without_host_tests": []},
+                         plan(self.repo, ["tool/src/fixture.py"]))
+
+    def test_project_source_and_evidence_are_isolated(self):
+        for name in ("lib", "tool"):
+            result = run(self.repo, "test", name)
+            self.assertEqual(self.repo / "build" / "test" / name / "host-tests.json", result)
+            evidence = json.loads(result.read_text())
+            self.assertEqual("passed", evidence["status"])
+            self.assertEqual(name, evidence["project"])
+            self.assertEqual(self.git("rev-parse", "HEAD").strip(), evidence["source_sha"])
+        self.assertFalse((self.repo / "build/dev").exists())
+
+    def test_failed_project_evidence_does_not_replace_other_root(self):
+        result = run(self.repo, "test", "lib")
+        previous = result.read_bytes()
+        (self.repo / "tool" / "src" / "fixture.py").write_text("VALUE = 99\n")
+        with self.assertRaises(subprocess.CalledProcessError):
+            run(self.repo, "test", "tool")
+        failure = json.loads((self.repo / "build/test/tool/host-tests.json").read_text())
+        self.assertEqual("failed", failure["status"])
+        self.assertEqual(previous, result.read_bytes())
+
+    def test_no_host_checks_is_not_success(self):
+        with self.assertRaises(ConfigError):
+            run(self.repo, "test", "cad")
+
+    def test_missing_configured_test_files_rejected(self):
+        (self.repo / "lib/tests/test_fixture.py").unlink()
+        with self.assertRaises(ConfigError):
+            plan(self.repo)

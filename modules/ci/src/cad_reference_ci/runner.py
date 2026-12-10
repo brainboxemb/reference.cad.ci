@@ -29,9 +29,9 @@ def install_dependencies(dependencies):
         )
 
 
-def _source_env(owner):
+def _source_env(source):
     env = dict(os.environ)
-    source = str((owner.root / "src").resolve())
+    source = str(source.resolve())
     previous = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = source + (
         os.pathsep + previous if previous else ""
@@ -43,17 +43,13 @@ def execute(modules):
     install_dependencies(selected_dependencies(modules))
 
     for module in modules:
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "unittest",
-                "discover",
-                "-s",
-                str(module.root / "tests"),
-                "-v",
-            ],
-            env=_source_env(module),
-            check=True,
-        )
+        execute_python_tests(module.root / "src", module.root / "tests")
 
+def execute_python_tests(source, tests, *, cwd=None):
+    """Reuse the local-source unittest invocation for module and project owners."""
+    subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", str(tests), "-v"],
+        env=_source_env(source),
+        cwd=cwd,
+        check=True,
+    )
