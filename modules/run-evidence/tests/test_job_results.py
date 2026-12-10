@@ -146,3 +146,35 @@ class JobEvidenceTests(unittest.TestCase):
         row["exit_code"] = 1
         with self.assertRaises(EvidenceError):
             validate_result(row, self.job, self.job["tasks"][0])
+
+
+    def test_grouped_suite_reads_one_artifact_without_inventing_task_jobs(self):
+        plan = copy.deepcopy(self.job)
+        plan["execution"]["scheduler"] = "local"
+        plan["plan_sha256"] = hashlib.sha256(json.dumps(
+            {k: v for k, v in plan.items() if k != "plan_sha256"},
+            sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        summary = {"schema": 1, "kind": "scenario-suite", "selection": "skipped",
+                   "reference_sha": "b" * 40, "source_sha": SHA, "elapsed_seconds": 0.6,
+                   "scenarios": [{"scenario": "skipped", "actual_conclusion": "success",
+                                  "expected_conclusion": "success", "plan_seconds": 0.01,
+                                  "execution_seconds": 0.5, "verification_seconds": 0.01,
+                                  "tasks": 2, "selected_tasks": 1}]}
+        bundle = {"suite.json": summary, "reference-target.json": self.plan["reference-target.json"],
+                  "skipped/job.json": plan}
+        for ident, status in (("pass", "success"), ("omit", "skipped")):
+            row = self.result(ident, status)
+            row["plan_sha256"] = plan["plan_sha256"]
+            bundle[f"skipped/results/{ident}/task-result.json"] = row
+        self.add("scenario-suite-123-a1", bundle)
+        records = collect_public(self.client, REPO, 123, 1, collect_job=True)
+        self.assertEqual(summary, records["timing.json"]["suite"])
+        self.assertEqual(2, len(records["timing.json"]["task_spans"]))
+        self.assertEqual(["success", "skipped"], [
+            t["status"] for t in records["results.json"]["producer_results"]["scenarios"][0]["tasks"]])
+        self.client.download_receipt.assert_called_once()
+        bundle["unexpected.json"] = {}
+        self.artifacts.pop()
+        self.add("scenario-suite-123-a1", bundle)
+        rejected = collect_public(self.client, REPO, 123, 1, collect_job=True)
+        self.assertEqual("rejected-or-unavailable", rejected["manifest.json"]["job_plan"]["availability"])

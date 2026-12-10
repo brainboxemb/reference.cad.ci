@@ -26,3 +26,5 @@ The reviewed LOG collector accepts exact completed attempts from CI and Scenario
 ## Performance baseline
 
 Owner correction: planning, execution and verification of short scenarios must share one runner and one setup. Run all finite baseline scenarios as one suite in one workflow attempt. A separate cancellation-only attempt is necessary to observe actual GitHub cancellation; never mix the deliberate wait into the normal performance baseline. Preserve individual scenario outcomes rather than interpreting an expected task failure as an infrastructure failure. Measure setup/queue overhead separately from actual Job planning and task execution. Do not implement workflow logic as inline Python or shell programs.
+
+The single-runner suite retains one bounded archive. LOG reads the grouped plans, receipts and measured suite duration with one artifact download. Individual task outcomes are producer-reported; GitHub observes the suite runner only. The previous matrix evidence format is supported for historical reading. Public LOG publication still excludes producer data pending the publication safety gate.
