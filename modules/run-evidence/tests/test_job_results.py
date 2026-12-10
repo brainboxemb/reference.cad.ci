@@ -86,6 +86,21 @@ class JobEvidenceTests(unittest.TestCase):
             "workflow_run": {"id": 123, "repository_id": 42, "head_repository_id": 42,
                              "head_sha": SHA, "head_branch": "main"}})
 
+    def test_standalone_consumer_plan_and_legacy_plan(self):
+        self.assertEqual(self.job, validate_plan(self.plan, self.run)[0])
+        standalone = copy.deepcopy(self.plan)
+        job = standalone["job.json"]
+        job["owner"] = {"root": ".", "source": "src", "tests": "tests"}
+        job["configuration"] = {name: "a" * 64 for name in
+                                ("ci.yml", "build.yml", "tasks.yml")}
+        job.pop("plan_sha256")
+        job["plan_sha256"] = hashlib.sha256(json.dumps(
+            job, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.assertEqual(job, validate_plan(standalone, self.run)[0])
+        job["owner"]["source"] = "../src"
+        with self.assertRaises(EvidenceError):
+            validate_plan(standalone, self.run)
+
     def test_read_only_plan_results_and_observed_skipped_step(self):
         records = collect_public(self.client, REPO, 123, 1, collect_job=True)
         self.assertEqual("read-only-job-diagnostics", records["manifest.json"]["publication_profile"])
