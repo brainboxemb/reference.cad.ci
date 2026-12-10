@@ -12,6 +12,7 @@ from urllib import error, parse, request
 from zipfile import is_zipfile
 
 from .record import EvidenceError, positive, repository_name
+from .receipt import MAX_ARCHIVE, select_artifact
 
 
 _MAX_JSON = 16 * 1024 * 1024
@@ -76,6 +77,42 @@ class GitHub:
             if len(rows) > total or not jobs:
                 raise EvidenceError("incomplete job inventory")
         raise EvidenceError("job inventory exceeded bounded pagination")
+
+    def receipt_artifact(self, run):
+        """Read a unique, attempt-named artifact from the exact run inventory."""
+        rows, total = [], None
+        for page in range(1, 101):
+            data = self.json(f"actions/runs/{positive(run['id'])}/artifacts?per_page=100&page={page}")
+            count, items = data.get("total_count"), data.get("artifacts")
+            if (type(count) is not int or count < 0 or not isinstance(items, list)
+                    or len(items) > 100 or (total is not None and count != total)):
+                raise EvidenceError("invalid artifact inventory")
+            total = count
+            rows.extend(items)
+            if len(rows) == total:
+                return select_artifact(run, rows)
+            if len(rows) > total or not items:
+                raise EvidenceError("incomplete artifact inventory")
+        raise EvidenceError("artifact inventory exceeded bounded pagination")
+
+    def download_receipt(self, artifact):
+        path = f"actions/artifacts/{positive(artifact['id'])}/zip"
+        try:
+            try:
+                with self.opener.open(self._request(path), timeout=30) as response:
+                    return self._bounded(response, MAX_ARCHIVE)
+            except error.HTTPError as exc:
+                code, location = exc.code, exc.headers.get("Location")
+                exc.close()
+                if code not in {301, 302, 303, 307, 308} or not location:
+                    raise EvidenceError("receipt download unavailable")
+                url = parse.urlsplit(location)
+                if url.scheme != "https" or not url.hostname or url.username or url.password:
+                    raise EvidenceError("invalid receipt download redirect")
+                with self.opener.open(request.Request(location), timeout=30) as response:
+                    return self._bounded(response, MAX_ARCHIVE)
+        except (OSError, ValueError):
+            raise EvidenceError("receipt download unavailable") from None
 
     def observe_logs(self, run_id, attempt):
         """Hash the downloaded archive; never persist its potentially sensitive bytes."""

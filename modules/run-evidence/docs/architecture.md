@@ -16,3 +16,7 @@ The collector currently creates local candidates only and marks all records part
 ## Producer receipt pilot
 
 [capture.py](../src/cad_reference_run_evidence/capture.py) records the original GitHub event PR head/base, checked-out commit and tree, event SHA, workflow source identity and requested tracked configuration paths/digests. It explicitly distinguishes PR head from synthetic merge checkout; never retains the raw event, environment or config content. The collector does not yet ingest this receipt; effective configuration, resolved plan and reasons must come from the CI owner. [Tests](../tests/test_capture.py) verify exact identity, dirty configuration rejection and data minimization.
+
+## Receipt ingestion
+
+[receipt.py](../src/cad_reference_run_evidence/receipt.py) validates a unique attempt-named artifact against GitHub run metadata, the API digest and a bounded single JSON member. No extraction or execution. Original event and requested configuration remain producer-reported, not independently verified qualification evidence. The collector stores them in producer-receipt.json and configuration.json, retaining explicit missing effective configuration and historical verification fields. Missing, rejected and unavailable receipts do not erase the run record. Pilot uses the existing run-evidence receipt owner suffix; full multi-job collection and provenance verification remain open.

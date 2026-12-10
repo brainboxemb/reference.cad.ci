@@ -223,7 +223,8 @@ def write_candidate(root: Path, records: dict, collector_revision: str) -> Path:
         f"Wall duration (API completion proxy): {timing['wall_seconds']} s; "
         f"observed job duration sum: {timing['job_sum_seconds']} s "
         "(parallel jobs overlap).\n\n"
-        "Producer configuration, plan, decisions and task results have not been collected. "
+        f"Producer receipt: {manifest.get('producer_receipt', {}).get('availability', 'not-requested')}. "
+        "Effective configuration, plan, decisions and task results have not been collected. "
         "Raw logs are not retained by this pilot. This is diagnostic evidence, not product acceptance.\n"
     )
     payloads["summary.md"] = summary.encode()
