@@ -1,6 +1,12 @@
 # Merge policy and cleanup
 
-Candidate baseline from SCPF.
+## Reference-local development
+
+The owner selected the lightweight MAIN-based model for `reference.cad.ci` and `reference.cad.ci.test` on 2026-12-10. Issue branches target main directly; require exact candidate qualification and explicit owner-authorized squash merge through the GitHub PR gate. No direct source pushes or automatic merge fallback. Existing dev/exp refs are retained for controlled tests. Until reference-local merge automation is qualified, the ordinary owner-approved GitHub PR integration is the intended process, not the distributed `/merge` mechanism.
+
+## Distributed consumer policy
+
+Candidate baseline from SCPF. This section applies to distributed integrated consumers and isolated lifecycle fixtures, not to the reference's local development process.
 
 | Source → target | Strategy |
 |---|---|
@@ -16,6 +22,8 @@ Candidate baseline from SCPF.
 
 Owner-authorized /merge checks actor, PR state, branch pair, exact head and required green evidence. No direct API merge or auto-merge fallback. /merge-resolved is restricted to conflicted permanent branch PRs with separate reviewed exact-tree evidence; qualify before enabling. No shared branch rebase or force push.
 
-Cleanup after merge and authorized /cleanup-branches sweep. Verify exact head identity, merged PR evidence and absence of open work/newer unmerged commits. Squash requires PR evidence, not ancestry alone. Protect main, dev, exp, build, gh-pages, snapshots and declared permanent refs. Never delete fork or unknown branches. Idempotent sweep; report failures and skipped refs. Check GitHub token-trigger semantics. Generated TEST retention is separate.
+Cleanup after merge and authorized /cleanup-branches sweep. Verify exact head identity, merged PR evidence and absence of open work/newer unmerged commits. Squash requires PR evidence, not ancestry alone. Protect main, dev, exp, build and build/*, doc and doc/*, gh-pages, log and log/*, snapshots and declared permanent refs. Never delete fork or unknown branches. Idempotent sweep; report failures and skipped refs. Check GitHub token-trigger semantics. Generated TEST retention is separate.
 
 Source: [SCPF policy](https://github.com/brainboxemb/lib.py.solidcraft.forge/tree/92a32a8d08ae7dd50579a19f72edfaf21c3ce5f9/modules/merge-policy) and [cleanup](https://github.com/brainboxemb/lib.py.solidcraft.forge/tree/92a32a8d08ae7dd50579a19f72edfaf21c3ce5f9/modules/branch-cleanup). Inspect cleanup for exact-head and pagination gaps before activating.
+
+Integrated candidate tightens the central CI conclusion to success only and rejects fork normal merges. Live merge activation is still disabled: exact cleanup, dispatch and authorization acceptance are open.

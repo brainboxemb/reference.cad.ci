@@ -1,0 +1,3 @@
+# Local LOG archive mechanics — issue #9
+
+Implement the append-only archive gate on a disposable bare Git repository, adapting the existing CBPF publication pattern rather than introducing a database or service. Validate complete candidate inventory and hashes, canonical run identity, unique display path and repository identity. Use compare-and-swap update-ref and bounded retry; preserve all historical records; exact repeat is unchanged and conflicting finalized bytes fail. Test using actual Git repositories and a competing writer. No remote publication, public data leakage approval, recovery receipts or full raw logs. Independent test fixture should exercise real collected records against this local archive before enabling trusted writes.

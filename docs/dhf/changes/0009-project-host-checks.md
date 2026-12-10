@@ -1,0 +1,3 @@
+# Project-local host checks — issue #7
+
+Extend the shared SCPF-based unittest invocation to declared product roots. Discover project host checks from local ci.yml/build.yml; expose a matrix plan and one-project execution. Record exact checked-out Git source, scope, project, elapsed time and pass/fail in a local candidate output. Missing configured tests fail; roots without host tests are explicitly listed rather than marked qualified. Actual subprocess tests prove source isolation and failure evidence. This is host-unit qualification only, not product build execution or durable publication. Independent test repository acceptance must verify the shared entrypoint on copied candidate software. CAD runtime and product-specific build adapters remain separate work.

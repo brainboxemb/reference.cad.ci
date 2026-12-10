@@ -1,0 +1,5 @@
+# Integrated executable reference — issue #11
+
+Consolidate exact candidate trees: policy and CI 98acb2e7ba07c9ee312e6fb51c2b6afb3e1d9a93; release 75b5e7ed04e2d9874f6be4bd336791ce31b20788; Hugo 7d8ae786f93a8f985a0e06129fd5e9118ed923f4; run evidence defe2da9850d43af8b90bcc804d6315850c01b3e. Preserve original PRs and evidence; use a single central dynamic module matrix with required reusable Hugo verification. Replace conflicting CI and system documentation with the combined architecture. Add generated LOG/DOC declarations and explicit cleanup refusal for generated names. All mutating workflow activation remains disabled. No product repository changes.
+
+The default branch has no active /merge workflow; it cannot merge itself. The initial integrated DEV candidate requires the repository owner's bootstrap integration through GitHub after exact candidate qualification. Do not silently override AGENTS.md or enable unqualified write paths. Existing PRs are superseded only after integrated acceptance, not discarded.

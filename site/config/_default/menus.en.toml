@@ -1,0 +1,26 @@
+[[main]]
+name = "Documentation"
+pageRef = "/docs"
+weight = 10
+
+[[main]]
+name = "Examples"
+pageRef = "/examples"
+weight = 20
+
+[[main]]
+name = "Verification"
+pageRef = "/verification"
+weight = 30
+
+[[main]]
+name = "Search"
+weight = 40
+[main.params]
+type = "search"
+
+[[main]]
+name = "Theme"
+weight = 50
+[main.params]
+type = "theme-toggle"

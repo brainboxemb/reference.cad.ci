@@ -1,0 +1,5 @@
+{{ $scope := site.Params.cadscope | default "main" }}
+<div data-cad-scope="{{ $scope }}" {{ if ne $scope "main" }}class="forge-development-warning" role="status"{{ else }}class="cad-section"{{ end }}>
+  <strong>{{ upper $scope }} — {{ if eq $scope "dev" }}Development{{ else if eq $scope "exp" }}Experimental development{{ else if eq $scope "test" }}Qualification candidate{{ else }}Stable scope fixture{{ end }}</strong>
+  This is an unpublished reference fixture; no production qualification or publication is implied.
+</div>

@@ -1,0 +1,55 @@
+"""Execute selected Python module tests from source (SCPF runner baseline)."""
+import os
+import subprocess
+import sys
+import tomllib
+
+
+def selected_dependencies(modules):
+    dependencies = []
+    for module in modules:
+        with (module.root / "pyproject.toml").open("rb") as stream:
+            project = tomllib.load(stream)["project"]
+        dependencies.extend(project.get("dependencies", []))
+    return tuple(dict.fromkeys(dependencies))
+
+
+def install_dependencies(dependencies):
+    if dependencies:
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                *dependencies,
+            ],
+            check=True,
+        )
+
+
+def _source_env(source):
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    source = str(source.resolve())
+    previous = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = source + (
+        os.pathsep + previous if previous else ""
+    )
+    return env
+
+
+def execute(modules):
+    install_dependencies(selected_dependencies(modules))
+
+    for module in modules:
+        execute_python_tests(module.root / "src", module.root / "tests")
+
+def execute_python_tests(source, tests, *, cwd=None):
+    """Reuse the local-source unittest invocation for module and project owners."""
+    subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", str(tests), "-v"],
+        env=_source_env(source),
+        cwd=cwd,
+        check=True,
+    )

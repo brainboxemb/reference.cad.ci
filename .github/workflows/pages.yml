@@ -1,0 +1,54 @@
+name: Reference-local Pages fixture
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Hugo fixture (${{ matrix.scope }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scope: main
+            suffix: ""
+          - scope: test
+            suffix: test/
+          - scope: dev
+            suffix: dev/
+          - scope: exp
+            suffix: exp/
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Hugo
+        uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "0.169.0"
+          extended: true
+      - name: Build unpublished fixture
+        env:
+          HUGO_PARAMS_CADSCOPE: ${{ matrix.scope }}
+        run: >-
+          hugo --source site
+          --destination "${{ github.workspace }}/generated-site"
+          --baseURL "https://brainboxemb.github.io/reference.cad.ci/${{ matrix.suffix }}"
+      - name: Verify generated routes and scope
+        env:
+          CAD_SCOPE: ${{ matrix.scope }}
+          CAD_SITE: generated-site
+        run: python -m unittest discover -s modules/pages/tests -v
+      - name: Retain preview artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: hugo-fixture-${{ matrix.scope }}
+          path: generated-site/
+          if-no-files-found: error

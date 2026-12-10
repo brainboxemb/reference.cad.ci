@@ -1,0 +1,3 @@
+# Shared module discovery — issue #7
+
+Replace the initial hard-coded CI module matrix with discovery of existing module-owned ci.yml files. Reuse SCPF items.py and the module execution portion of runner.py, adapting only their configuration import and validated root path. GitHub matrix provides independent jobs and fail-fast false; no new scheduling engine. Verify discovery, duplicate IDs, symlink rejection, selected runner and the actual GitHub workflow. The candidate runs all discovered shared modules; project-aware and docs-only selection, product execution and durable output are separate gates. The workflow still bootstraps its local Python CI package from modules/ci/src. No consumer updates or publication.
