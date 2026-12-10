@@ -9,3 +9,7 @@ Candidate multi-root planning based on the existing schema-1 CAD library/catalog
 | [test_roots.py](../tests/test_roots.py) | Positive and negative root planning cases |
 
 No product execution, Git diff collection, branch validation or publication in this candidate. The workflow/build owners must feed changed paths, including both sides of renames, and use the selected project roots. Unknown/shared paths conservatively select every project. Full qualification selects all roots explicitly. The existing single-root form remains valid, with unchanged output path.
+
+## Shared module qualification
+
+[items.py](../src/cad_reference_ci/items.py) and the module portion of [runner.py](../src/cad_reference_ci/runner.py) are adapted from the pinned SCPF implementation. [module_checks.py](../src/cad_reference_ci/module_checks.py) exposes module discovery and execution to GitHub. Module-local ci.yml files are the inventory; the workflow obtains its matrix from discovery, then runs the existing unittest mechanism in independent jobs with fail-fast disabled. [Module checks](../tests/test_module_checks.py) verify the mapping and runner. This gate intentionally runs all discovered modules until change-selection policy is integrated; no product-root build is claimed.
