@@ -15,7 +15,7 @@ Candidate; cases remain NOT VERIFIED except the explicitly bounded pilot evidenc
 | V09 | Overlapping fixture tasks and missing queue timestamp | Correct wall vs job sum, monotonic task duration, unknown queue not invented | LOG-03 |
 | V10 | Invalid config, branch override or escaping root | Fail closed before work; requested/effective decision or validation failure logged | CFG-02, LOG-02 |
 | V11 | Corrupt/oversized archive, synthetic secret marker, untrusted PR payload | Reject or redact as required; never execute payload; no secret in durable/public record | LOG-04 |
-| V12 | Repeated and concurrent collector requests; missing artifact | Idempotent append; all run IDs retained; partial state/recovery receipt without rerunning product | LOG-05 |
+| V12 | Repeated and concurrent collector requests; missing artifact | Idempotent append; all run IDs retained; partial state without rerunning product | LOG-05 |
 | V13 | Expired raw log and retrieval of compact record | Availability/expiry accurate; structured history still readable; cost measured | LOG-04/06 |
 | V14 | Compare human summary and machine record | Same selection, outcomes, timings and source identities; no separate authority | LOG-06 |
 | V15 | PR, DEV, MAIN, EXP, TEST, rerun and missing timing metadata; duplicate collection | Timestamp-first recognizable names, exact canonical run/attempt identity, independent rerun path, explicit unknown markers, stable finalized path and index lookup | LOG-07 |

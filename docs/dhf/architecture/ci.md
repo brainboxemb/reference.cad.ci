@@ -1,54 +1,40 @@
-# CI system architecture
+# CI architecture
 
-System design and implementation overview. See the current plan for tested and planned behavior. Base: SCPF and legacy catalog, with CBPF independent output boundaries. System-level responsibilities only; detailed executable architecture belongs to each module.
+## Responsibilities
 
-| Owner | Responsibility |
-|---|---|
-| ci.yml | Branch, test, runtime and output policy |
-| build.yml | Explicit work selection; no expanded model inventory |
-| [modules/ci](../../../modules/ci/docs/architecture.md) | Branch validation, change classification, task planning |
-| modules/build | Product discovery, execution and build evidence |
-| modules/verification | Product and infrastructure checks |
-| modules/documentation | Controlled source/evidence projection for human and agent consumers |
-| modules/pages | Hugo rendering, verification and site publication |
-| modules/run-evidence | Common run record, capture, collection and archive; [pilot module architecture](../../../modules/run-evidence/docs/architecture.md) |
-| [modules/merge-policy](../../../modules/merge-policy/docs/architecture.md) | Authorized integration and strategy |
-| [modules/branch-cleanup](../../../modules/branch-cleanup/docs/architecture.md) | Safe cleanup |
-| [modules/release](../../../modules/release/docs/architecture.md) | Versioned snapshot and release |
-| site/ | Hugo configuration, style, layouts |
-| .github/workflows/ | Thin orchestration calling tested entrypoints |
+| Component | Responsibility |
+| --- | --- |
+| `ci.yml` | Repository policy and project configuration |
+| `build.yml` | Select work allowed by the policy |
+| [CI module](../../../modules/ci/README.md) | Discover modules and projects, resolve plans and execute tests |
+| [Run evidence](run-evidence.md) | Record completed runs and their results |
+| [Merge and cleanup](merge-policy.md) | Integrate approved changes and remove eligible branches |
+| [Pages](website.md) | Build and publish documentation |
+| [Distribution](distribution.md) | Assemble and install versioned reference files |
+
+## Execution
 
 ```mermaid
-flowchart TD
-    PR[Pull request] --> C[Validate branch and resolve plan]
-    C --> Q[Independent selected checks]
-    Q --> E[Test Results]
-    E --> M[Authorized integration]
-    M --> P[CI Build or verified reuse]
-    P --> B[BUILD]
-    S[Controlled documentation source] --> D[DOC]
-    B --> D
-    D --> H[PAGES]
-    C -.-> L[LOG]
-    Q -.-> L
-    M -.-> L
-    B -.-> L
-    D -.-> L
-    H -.-> L
+flowchart LR
+    A[CI trigger] --> B[Resolve configuration and plan]
+    B --> C[Execute selected tests]
+    C --> D[Test Results]
+    D --> E[Completed run]
+    E --> F[LOG]
 ```
 
-The diagram is a data-dependency view, not a single serial workflow. [Output architecture](outputs.md) defines independent outputs, [configuration](configuration.md) defines resolution, [publication](publication.md) defines event paths and failure boundaries, [run evidence](run-evidence.md) defines diagnostic records. Merge and cleanup are separately triggered processes.
+A Job contains the selected tests, source revision, configuration hashes and scheduler. The CI runner executes the tests and records their exit codes. A skipped task starts no process. Independent tasks may run concurrently on one runner. See [Jobs](jobs.md) and [configuration](configuration.md).
 
-Draft and Ready use independent parallel checks; continue collecting evidence after failures without weakening the aggregate. Ready requires all selected mandatory checks on the exact candidate. PR Checks are read-only; a separate trusted operation may publish TEST. Docs-only changes do not invoke unrelated product checks. PR site validation does not deploy. Permanent output is tested against exact source or reuses only explicitly allowed exact tree/run/dependency/selection evidence. Prefer pinned dependencies and least privilege; no secrets in PR jobs. No multiline shell programs in workflows. Measure elapsed and job time, invocations and selection; target PR <=120 s for agreed workloads without dropping checks.
+## Reference repository and consumers
 
-Use existing selection/discovery and batch execution, not a new framework. Library, catalog and Rust tool may have distinct product tasks. Use isolated multi-root acceptance fixtures to demonstrate equal lifecycle. See [merge](merge-policy.md) and [audit](../verification/audit.md).
+The reference repository runs its source tests through its own [local CI module](../../../_local_root/README.md). Its documentation workflow is separate. Neither uses the distributed consumer CI to qualify its own source.
 
-## Integrated executable candidate
+Consumer workflow templates are in [workflows](../../../workflows/). The consumer CI discovers Python modules from their ci.yml files and runs their tests. A separate Pages workflow builds the four website fixtures. The test repository installs reference files into isolated consumer roots and tests those copies.
 
-The central CI workflow discovers Python modules from module-local ci.yml files, then runs their existing tests independently. Its required reusable Pages workflow builds and verifies the four Hugo scope fixtures; no deployment. The isolated policy/release/log CI workflows are superseded by this single orchestration. Product execution, full BUILD/DOC/PAGES/LOG publication, merge/cleanup activation and immutable release are not accepted yet. See [multi-root planning](multi-root.md) and [distribution](distribution.md).
+Reference PR Checks target main. Consumer workflows retain the main, dev and exp branch model. These are different repository policies.
 
-The reference's own CI is now implemented in [_local_root](../../../_local_root/README.md). It discovers and tests source packages directly, without using the distributed CI planner. Consumer workflow sources reside in `workflows/`; the independent test repository tests their installed copies. The reference's local Hugo check remains read-only. No consumer merge workflow is active in the reference repository.
+## Scope and limits
 
-Reference-local CI runs PR Checks for PRs targeting main, main pushes and manual dispatch. The distributed workflow source in `workflows/ci.yml` retains its main/dev/exp trigger set for integrated consumer trials. Keep these profiles distinct.
+PR Checks use read-only permissions. Test execution and LOG collection are separate. A failed test cannot be reported as a successful test, and a documentation preview cannot deploy a site. Do not put execution scripts in workflow YAML.
 
-The stable workflow identifier remains `CI`; GitHub displays `PR Checks` or `CI Build` for each run. Unit Tests and Integration Tests identify the activities. Test Plan, Test Results and Test Report identify records.
+The current implementation supports Python test execution and local snapshot installation. CAD engine builds, full output publication, live merge and cleanup, and official releases require further verification. See the [current plan](../../notes/plan.md) for status.

@@ -20,8 +20,8 @@ Both reference repositories use issue-to-main PRs, independent local tooling and
 ## Next work
 
 1. Make documentation easy to read from the repository and publish the maintained documentation sources using the existing Hugo style. Keep source and rendered website in sync; avoid duplicated architecture text.
-2. Verify LOG health and bounded recovery planning (#24); qualify trusted recovery separately.
-3. Retain verified diagnostic references and separate performance summaries (#25); define explicit raw log retention policy. Consolidate consumer CI scheduling (#19) before adoption.
+2. Verify the minimal Scenario and its completed-run LOG record. Do not add historical scanning, recovery or reporting features.
+3. Consolidate consumer CI scheduling (#19) before adoption.
 4. Complete BUILD, DOC and PAGES publication independently, then exercise actual CAD and tool adapters.
 5. Publish the first tested versioned reference snapshot and implement the consumer update action.
 6. Exercise live merge and cleanup in isolated fixtures; test exact-head cleanup, pagination and authorization. Adopt in product repositories only after successful Integration Tests.

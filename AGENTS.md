@@ -29,3 +29,6 @@ Keep short related tasks on one runner with one environment setup. Do not alloca
 
 ## Local infrastructure ownership
 Keep reference-local software under `_local_root/modules/<owner>/src` and its tests under `_local_root/modules/<owner>/tests`. Do not distribute `_local_root` or use loose tools/checks/tests directories alongside the local modules. Consumer execution belongs to the installed reference copy in each fixture root, not the reference source checkout.
+
+## Current design and documentation
+State observable behavior in plain engineering English. Keep one current design per subject; module pages map the design to implementation rather than repeat it. Keep prior decisions and Test Results in change records or Git history, not appended to current design. Do not add historical LOG scanning, recovery or reporting without an explicit owner requirement. Current LOG acceptance concerns one completed attempt and its record.
