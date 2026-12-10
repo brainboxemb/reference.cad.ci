@@ -14,7 +14,7 @@ Status: candidate. This document describes the overall system, module boundaries
 | modules/merge-policy | Authorized integration and strategy | [Module architecture](../../../modules/merge-policy/docs/architecture.md) |
 | modules/branch-cleanup | Safe cleanup | [Module architecture](../../../modules/branch-cleanup/docs/architecture.md) |
 | modules/pages | Site assembly, evidence and publication | Planned |
-| modules/release | Versioned release execution | Planned |
+| modules/release | Versioned release execution | [Module architecture](../../../modules/release/docs/architecture.md) |
 | site/ | Hugo configuration, style, layouts | [Website architecture](website.md) |
 | .github/workflows/ | GitHub event orchestration; calls executable modules | Workflow index below |
 

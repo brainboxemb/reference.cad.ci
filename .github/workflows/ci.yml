@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [merge-policy, branch-cleanup]
+        module: [merge-policy, branch-cleanup, release]
     steps:
       - name: Check out exact candidate
         uses: actions/checkout@v7
