@@ -4,9 +4,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from cad_reference_run_evidence.publish import RemoteArchive, public_record, require_completion_event
+from cad_reference_run_evidence.publish import RemoteArchive, collect_public, public_record, require_completion_event, require_collector_checkout
 from cad_reference_run_evidence.record import EvidenceError, write_candidate
 from test_record import REPO, SHA, attempt
 
@@ -85,3 +85,40 @@ class RemoteArchiveTests(unittest.TestCase):
         with self.assertRaises(EvidenceError):
             require_completion_event(dict(env, GITHUB_REF="refs/heads/dev"),
                                      event, REPO, 123, 2, SHA)
+
+    def test_cancelled_run_retained_when_job_inventory_unavailable(self):
+        client = Mock()
+        client.attempt.return_value = attempt(conclusion="cancelled")
+        client.jobs.side_effect = EvidenceError("API unavailable")
+        result = collect_public(client, REPO, 123, 1)
+        self.assertEqual("cancelled", result["manifest.json"]["conclusion"])
+        self.assertFalse(result["results.json"]["jobs_inventory_complete"])
+        self.assertIn("complete-job-inventory", result["manifest.json"]["missing"])
+        self.assertIsNone(result["timing.json"]["job_sum_seconds"])
+
+    def test_invalid_run_identity_rejected_before_jobs_api(self):
+        client = Mock()
+        client.attempt.return_value = attempt(id=456)
+        with self.assertRaises(EvidenceError):
+            collect_public(client, REPO, 123, 1)
+        client.jobs.assert_not_called()
+
+    def test_public_timestamp_projection_does_not_store_arbitrary_text(self):
+        row = {"id": 1, "run_id": 123, "run_attempt": 1, "status": "completed",
+               "conclusion": "cancelled", "created_at": "not-a-timestamp",
+               "started_at": "2026-12-10T14:51:36+01:00", "completed_at": None}
+        result = public_record(REPO, 123, 1, attempt(updated_at="private-text"), [row])
+        timing = result["timing.json"]
+        self.assertIsNone(timing["attempt_updated_at"])
+        self.assertIsNone(timing["wall_seconds"])
+        self.assertIsNone(timing["jobs"][0]["created_at"])
+        self.assertEqual("2026-12-10T13:51:36Z", timing["jobs"][0]["started_at"])
+        self.assertNotIn("private-text", json.dumps(result))
+        self.assertNotIn("not-a-timestamp", json.dumps(result))
+
+    def test_collector_checkout_pin_is_verified(self):
+        with patch("cad_reference_run_evidence.publish.subprocess.run",
+                   return_value=subprocess.CompletedProcess([], 0, SHA + "\n", "")):
+            require_collector_checkout(SHA)
+            with self.assertRaises(EvidenceError):
+                require_collector_checkout("b" * 40)
