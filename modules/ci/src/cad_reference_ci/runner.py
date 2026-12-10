@@ -30,7 +30,7 @@ def install_dependencies(dependencies):
 
 
 def _source_env(source):
-    env = dict(os.environ)
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     source = str(source.resolve())
     previous = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = source + (

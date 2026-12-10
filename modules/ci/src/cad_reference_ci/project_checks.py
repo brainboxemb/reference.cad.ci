@@ -38,6 +38,15 @@ def plan(repo: Path, changed=None) -> dict:
     return {"include": checks, "without_host_tests": absent}
 
 
+def _require_clean_product(repo: Path, project) -> None:
+    dirty = subprocess.check_output(
+        ["git", "-C", str(repo), "status", "--porcelain=v1", "--untracked-files=all",
+         "--", str(project.path)], text=True,
+    )
+    if dirty:
+        raise ConfigError(f"product root has uncommitted changes: {project.id}")
+
+
 def run(repo: Path, scope: str, project_id: str) -> Path:
     repo = repo.resolve()
     roots = load_roots(repo)
@@ -49,6 +58,7 @@ def run(repo: Path, scope: str, project_id: str) -> Path:
     if owner is None:
         raise ConfigError(f"no configured host tests: {project_id}")
     root, source, tests = owner
+    _require_clean_product(repo, project)
     output = contained(repo, roots.output_path(scope, project_id) / "host-tests.json")
     output.parent.mkdir(parents=True, exist_ok=True)
     # This is local candidate evidence only. Never publish from this entrypoint.
@@ -58,6 +68,11 @@ def run(repo: Path, scope: str, project_id: str) -> Path:
     status = "failed"
     try:
         execute_python_tests(source, tests, cwd=root)
+        _require_clean_product(repo, project)
+        current = subprocess.check_output(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+        if current != sha:
+            raise ConfigError("source revision changed during host checks")
         status = "passed"
     finally:
         output.write_text(json.dumps({

@@ -62,6 +62,8 @@ class ProjectChecks(unittest.TestCase):
         result = run(self.repo, "test", "lib")
         previous = result.read_bytes()
         (self.repo / "tool" / "src" / "fixture.py").write_text("VALUE = 99\n")
+        self.git("add", "tool")
+        self.git("commit", "-qm", "Failing candidate")
         with self.assertRaises(subprocess.CalledProcessError):
             run(self.repo, "test", "tool")
         failure = json.loads((self.repo / "build/test/tool/host-tests.json").read_text())
@@ -76,3 +78,9 @@ class ProjectChecks(unittest.TestCase):
         (self.repo / "lib/tests/test_fixture.py").unlink()
         with self.assertRaises(ConfigError):
             plan(self.repo)
+
+    def test_dirty_product_cannot_claim_committed_source_evidence(self):
+        (self.repo / "lib/src/fixture.py").write_text("VALUE = 99\n")
+        with self.assertRaisesRegex(ConfigError, "uncommitted"):
+            run(self.repo, "test", "lib")
+        self.assertFalse((self.repo / "build/test/lib/host-tests.json").exists())
