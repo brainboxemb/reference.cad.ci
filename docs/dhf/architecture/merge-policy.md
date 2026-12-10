@@ -2,7 +2,7 @@
 
 ## Reference-local development
 
-The owner selected the lightweight MAIN-based model for `reference.cad.ci` and `reference.cad.ci.test` on 2026-12-10. Issue branches target main directly; require exact candidate qualification and explicit owner-authorized squash merge through the GitHub PR gate. No direct source pushes or automatic merge fallback. Existing dev/exp refs are retained for controlled tests. Until reference-local merge automation is qualified, the ordinary owner-approved GitHub PR integration is the intended process, not the distributed `/merge` mechanism.
+The owner selected the lightweight MAIN-based model for `reference.cad.ci` and `reference.cad.ci.test` on 2026-12-10. Issue branches target main directly; require successful PR Checks for the exact candidate and explicit owner-authorized squash merge through the GitHub PR gate. No direct source pushes or automatic merge fallback. Existing dev/exp refs are retained for controlled tests. Until reference-local merge automation is tested, the ordinary owner-approved GitHub PR integration is the intended process, not the distributed `/merge` mechanism.
 
 ## Distributed consumer policy
 
@@ -20,7 +20,7 @@ Candidate baseline from SCPF. This section applies to distributed integrated con
 | exp → main | Forbidden |
 | Unknown, generated or fork source | Reject unless explicitly approved |
 
-Owner-authorized /merge checks actor, PR state, branch pair, exact head and required green evidence. No direct API merge or auto-merge fallback. /merge-resolved is restricted to conflicted permanent branch PRs with separate reviewed exact-tree evidence; qualify before enabling. No shared branch rebase or force push.
+Owner-authorized /merge checks actor, PR state, branch pair, exact head and required green evidence. No direct API merge or auto-merge fallback. /merge-resolved is restricted to conflicted permanent branch PRs with separate reviewed exact-tree evidence; test before enabling. No shared branch rebase or force push.
 
 Cleanup after merge and authorized /cleanup-branches sweep. Verify exact head identity, merged PR evidence and absence of open work/newer unmerged commits. Squash requires PR evidence, not ancestry alone. Protect main, dev, exp, build and build/*, doc and doc/*, gh-pages, log and log/*, snapshots and declared permanent refs. Never delete fork or unknown branches. Idempotent sweep; report failures and skipped refs. Check GitHub token-trigger semantics. Generated TEST retention is separate.
 

@@ -1,20 +1,33 @@
-# Plan
+# Current status and development plan
 
-Owner priority: consolidate executable reference before adding features. Issue #11 integrates the five candidate tracks. No production repository changes.
+## Current baseline
 
-1. Consolidate PRs #2, #4, #6, #8 and #10 and resolve overlapping CI/architecture files.
-2. Qualify integrated candidate: dynamic module matrix, required four-scope Hugo fixture, independent snapshot consumer.
-3. Owner-approved one-time bootstrap integration to DEV (normal /merge is not installed on default branch). Do not use an agent API merge fallback. Qualify DEV permanently.
-4. Promote exact accepted DEV to MAIN, install reviewed integration workflow (disabled until live merge/cleanup acceptance); complete snapshot release authorization and qualify immutable distribution.
-5. Qualify automatic read-only LOG collector on test MAIN (test PR #6), then safe permanent LOG writes and raw retention.
-6. Complete independent BUILD/DOC/PAGES outputs, verification, actual product adapters, template adoption and migration.
+Both reference repositories use issue-to-main PRs, independent local tooling and normal engineering terminology. The test repository selects a reference branch (default main) and resolves one exact revision per run. Product consumers will use published versioned snapshots.
 
-Known gaps: exact-head cleanup and pagination; live merge authorization and dispatch; TEST authorization; complete effective configuration and raw log retention; public producer data leakage; generated-ref protection; Hugo visual acceptance; release publication and automatic snapshot updater. Existing results are bounded candidate evidence, not full lifecycle acceptance.
+| Component | Status |
+|---|---|
+| Reference MAIN initial CI Build | Passed: [48585746922](https://github.com/brainboxemb/reference.cad.ci/actions/runs/48585746922) |
+| Independent tests against reference MAIN | Passed: [48585830364](https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48585830364) |
+| Test repository MAIN | Initial merge complete; [CI Build 48586243567](https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48586243567) exposed a historical PR association test failure; [test PR #8](https://github.com/brainboxemb/reference.cad.ci.test/pull/8) corrects the test |
+| CI module discovery and library/tool fixtures | Implemented and tested |
+| CAD fixture | Model source and expected geometry present; engine execution not tested |
+| Snapshot assembly and installation | Implemented and tested on unpublished candidates; no official release |
+| Merge and cleanup policy | Implemented with Unit Tests; live writes not enabled |
+| Run evidence | Collection and local archive tested; automatic durable publication not enabled |
+| Hugo | Four scope fixtures built and checked; human documentation website not published |
+| BUILD, DOC, PAGES publication | Architecture defined; complete publication not implemented |
 
-## Owner priority — 2026-12-10
+## Next work
 
-Initial DEV bootstrap merged and permanent qualification passed (151 tests, run 48581137137). Before MAIN promotion, establish independent test repository `_local_root/` infrastructure with selectable reference branch, default DEV and exact per-run revision. Keep production consumers on published versioned snapshots. Prioritize a consolidated test DEV baseline rather than new functionality.
+1. Make documentation easy to read from the repository and publish the maintained documentation sources using the existing Hugo style. Keep source and rendered website in sync; avoid duplicated architecture text.
+2. Finish test MAIN CI Build and the read-only LOG completion-event collector (test PR #6); verify event binding before enabling any writes.
+3. Implement and test durable LOG publication, including retry and recovery, safe handling of mutable PR associations, and explicit raw log retention policy.
+4. Complete BUILD, DOC and PAGES publication independently, then exercise actual CAD and tool adapters.
+5. Publish the first tested versioned reference snapshot and implement the consumer update action.
+6. Exercise live merge and cleanup in isolated fixtures; test exact-head cleanup, pagination and authorization. Adopt in product repositories only after successful Integration Tests.
 
-## Lightweight reference development — owner decision 2026-12-10
+## Constraints
 
-Supersedes the previous DEV-promotion sequence for these two repositories. Integrate the already qualified reference baseline and the local policy/documentation update into main through the existing PR #14. Make main the default target in the independent test repository and qualify the exact reference candidate branch before integration. Keep DEV/EXP refs and distributed integrated consumer policies unchanged. Consolidate test PR #4 as the initial MAIN candidate; defer live LOG completion activation separately. Release/snapshot publication and product adoption remain separate gates.
+Keep the lightweight reference development process distinct from integrated consumer policies. No direct source pushes to main. Preserve historical evidence and explicit owner-authorized integration. Known unresolved items include TEST authorization, effective configuration coverage, raw log retention, publication concurrency, and Hugo visual checks. Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification.
+
+Earlier development decisions are preserved in [change history](../dhf/changes/README.md) and [Git history](https://github.com/brainboxemb/reference.cad.ci/commits/main/).
