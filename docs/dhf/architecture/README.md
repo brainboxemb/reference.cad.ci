@@ -18,6 +18,7 @@ flowchart TD
 |---|---|
 | Repository layout | [Repository structure](repository-structure.md) |
 | CI flow | [CI system architecture](ci.md) |
+| Job plans | [Jobs and task execution](jobs.md) |
 | Configuration and decisions | [Configuration](configuration.md) |
 | Output responsibilities | [Output architecture](outputs.md) |
 | Run evidence and logging | [Run evidence](run-evidence.md) |

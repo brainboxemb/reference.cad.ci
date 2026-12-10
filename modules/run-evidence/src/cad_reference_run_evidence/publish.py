@@ -16,9 +16,11 @@ import tempfile
 
 from .archive import LocalArchive
 from .github import GitHub
+from .job_results import ingest_job
 from .record import EvidenceError, normalize, positive, repository_name, utc, write_candidate
 
 _REF = "refs/heads/log"
+_WORKFLOWS = {".github/workflows/ci.yml", ".github/workflows/scenario.yml"}
 _SHA = re.compile(r"[0-9a-f]{40}")
 _EVENT = {"pull_request", "pull_request_target", "push", "workflow_dispatch",
           "workflow_run", "schedule", "repository_dispatch", "issue_comment"}
@@ -124,18 +126,18 @@ def require_completion_event(env, event, repository, run_id, attempt, revision):
     row = event.get("workflow_run") or {}
     if (event.get("action") != "completed" or row.get("status") != "completed"
             or row.get("id") != run_id or row.get("run_attempt") != attempt
-            or row.get("path") != ".github/workflows/ci.yml"
+            or row.get("path") not in _WORKFLOWS
             or (event.get("repository") or {}).get("full_name") != repository
             or (row.get("repository") or {}).get("full_name") != repository
             or not _SHA.fullmatch(revision)):
         raise EvidenceError("completion delivery does not match publication request")
 
 
-def collect_public(client, repository, run_id, attempt):
+def collect_public(client, repository, run_id, attempt, *, collect_job=False):
     """Retain a partial attempt record even if the jobs API is unavailable."""
     run = client.attempt(positive(run_id), positive(attempt))
-    if run.get("path") != ".github/workflows/ci.yml":
-        raise EvidenceError("only CI workflow eligible for this pilot")
+    if run.get("path") not in _WORKFLOWS:
+        raise EvidenceError("workflow path is not eligible for LOG collection")
     # Validate attempt before asking for jobs.
     public_record(repository, run_id, attempt, run, [], jobs_complete=False)
     try:
@@ -143,7 +145,14 @@ def collect_public(client, repository, run_id, attempt):
         complete = True
     except EvidenceError:
         jobs, complete = [], False
-    return public_record(repository, run_id, attempt, run, jobs, jobs_complete=complete)
+    records = public_record(repository, run_id, attempt, run, jobs, jobs_complete=complete)
+    if collect_job and run["path"] == ".github/workflows/scenario.yml":
+        try:
+            ingest_job(records, run, jobs, client)
+        except EvidenceError:
+            records["manifest.json"]["job_plan"] = {"availability": "rejected-or-unavailable"}
+        records["manifest.json"]["publication_profile"] = "read-only-job-diagnostics"
+    return records
 
 
 def require_collector_checkout(revision):
@@ -163,8 +172,11 @@ def main():
     parser.add_argument("--attempt", type=int, required=True)
     parser.add_argument("--collector-revision", required=True)
     parser.add_argument("--publish", action="store_true")
+    parser.add_argument("--collect-job", action="store_true")
     parser.add_argument("--output", type=Path, default=Path("log"))
     args = parser.parse_args()
+    if args.publish and args.collect_job:
+        raise EvidenceError("producer Job data is only allowed in read-only diagnostics")
     repository = repository_name(args.repository)
     if repository != os.environ.get("GITHUB_REPOSITORY"):
         raise EvidenceError("collector may only target its own repository")
@@ -178,7 +190,7 @@ def main():
     require_collector_checkout(args.collector_revision)
     token = os.environ.get("GH_TOKEN")
     client = GitHub(repository, token)
-    records = collect_public(client, repository, args.run_id, args.attempt)
+    records = collect_public(client, repository, args.run_id, args.attempt, collect_job=args.collect_job)
     folder = write_candidate(args.output, records, args.collector_revision)
     if not args.publish:
         print(folder)

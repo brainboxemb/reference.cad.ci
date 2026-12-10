@@ -1,0 +1,3 @@
+# Single-runner performance baseline
+
+Owner rejected the matrix-per-task and scenario-per-run model because startup and artifact transfer dominate short tests. Keep planning, task execution and verification together on one machine. Use one environment setup and one suite entrypoint. Retain the exact old evidence, but do not use it as the desired architecture. Use a bounded local subprocess pool only for the explicit parallel scenario. Actual cancellation and rerun are separate lifecycle tests, not normal performance measurements. Keep LOG asynchronous. The historical matrix collector remains readable; the new grouped evidence format needs its own validation.

@@ -23,3 +23,6 @@ The owner selected lightweight MAIN-based development for both reference reposit
 
 ## Engineering terminology
 Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification. Reserve Qualification for formal qualification processes. Use these terms in new and updated engineering documentation, CI workflows, software and reports. Keep historical records and existing machine-readable interfaces unchanged unless explicitly migrating them.
+
+## CI performance baseline
+Keep short related tasks on one runner with one environment setup. Do not allocate a runner to every task, scenario, planning or verification phase. Split only when a measured benefit or an actual platform/resource/isolation requirement justifies it. Establish the minimal wall-time baseline before optimizing larger builds. Keep execution and verification logic in owned software, not inline Python, shell programs or long orchestration sequences in workflow YAML. Workflows declare triggers, permissions, environment and concise tool entrypoints. Independent output publication and LOG collection remain asynchronous.
