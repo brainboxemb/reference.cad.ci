@@ -1,0 +1,137 @@
+"""Discover project roots and select affected projects without product inventories.
+
+The schema-1 mapping and repository-relative path model follow the existing
+CAD library/catalog CI configuration. This layer does not run product tasks.
+"""
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+import re
+import yaml
+
+
+class ConfigError(ValueError):
+    """Invalid or ambiguous repository configuration."""
+
+
+_ID = re.compile(r"[a-z][a-z0-9_-]*")
+_SCOPE = {"main", "test", "dev", "exp"}
+
+
+def mapping(path: Path) -> dict:
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ConfigError(f"cannot load {path}: {exc}") from exc
+    if not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1:
+        raise ConfigError(f"invalid schema: {path}")
+    return data
+
+
+def relative(value: str) -> PurePosixPath:
+    if not isinstance(value, str) or not value or "\\" in value or ":" in value:
+        raise ConfigError("expected repository-relative POSIX path")
+    path = PurePosixPath(value)
+    if path.is_absolute() or value != path.as_posix() or ".." in path.parts or not path.parts:
+        raise ConfigError(f"invalid relative path: {value}")
+    return path
+
+
+def contained(repo: Path, path: PurePosixPath) -> Path:
+    root = repo.resolve()
+    target = root.joinpath(*path.parts)
+    if any((root.joinpath(*path.parts[:i])).is_symlink()
+           for i in range(1, len(path.parts) + 1)):
+        raise ConfigError(f"symlink root not permitted: {path}")
+    if not target.resolve().is_relative_to(root):
+        raise ConfigError(f"path escapes repository: {path}")
+    return target
+
+
+def overlaps(a: PurePosixPath, b: PurePosixPath) -> bool:
+    # Reject collisions on case-insensitive consumer platforms as well.
+    x, y = PurePosixPath(str(a).casefold()), PurePosixPath(str(b).casefold())
+    return x.is_relative_to(y) or y.is_relative_to(x)
+
+
+@dataclass(frozen=True)
+class ProjectRoot:
+    id: str
+    path: PurePosixPath
+    profile: str | None
+
+
+@dataclass(frozen=True)
+class RepositoryRoots:
+    projects: tuple[ProjectRoot, ...]
+    modules: PurePosixPath
+    output: PurePosixPath
+    multi: bool
+
+    def affected(self, changed_paths) -> tuple[ProjectRoot, ...]:
+        """Any path outside product roots is shared; select all conservatively."""
+        if not self.multi:
+            return self.projects
+        selected = set()
+        for value in changed_paths:
+            path = relative(value)
+            matches = [p for p in self.projects if path.is_relative_to(p.path)]
+            if not matches:
+                return self.projects
+            selected.update(p.id for p in matches)
+        return tuple(p for p in self.projects if p.id in selected)
+
+    def output_path(self, scope: str, project: str) -> PurePosixPath:
+        if scope not in _SCOPE or project not in {p.id for p in self.projects}:
+            raise ConfigError("unknown output scope or project")
+        base = self.output / scope
+        return base / project if self.multi else base
+
+
+def load_roots(repo: Path) -> RepositoryRoots:
+    config = mapping(repo / "ci.yml")
+    roots = config.get("roots")
+    if not isinstance(roots, dict):
+        raise ConfigError("roots must be a mapping")
+    modules = relative(roots.get("modules", "modules"))
+    output = relative(roots.get("output", "build"))
+    contained(repo, modules)
+    contained(repo, output)
+    if overlaps(modules, output):
+        raise ConfigError("shared modules and output roots overlap")
+    if "projects" not in roots:
+        return RepositoryRoots((ProjectRoot("default", PurePosixPath("."), None),),
+                               modules, output, False)
+    declared = roots["projects"]
+    if not isinstance(declared, dict) or not declared:
+        raise ConfigError("roots.projects must be a non-empty mapping")
+    projects = []
+    for name, value in declared.items():
+        if not isinstance(name, str) or not _ID.fullmatch(name):
+            raise ConfigError(f"invalid project ID: {name!r}")
+        path = relative(value)
+        if any(overlaps(path, other) for other in
+               (modules, output, PurePosixPath(".github"), PurePosixPath(".git"),
+                PurePosixPath("docs"), PurePosixPath("site"), PurePosixPath(".reference"),
+                PurePosixPath(".agents"))):
+            raise ConfigError(f"project overlaps a shared root: {path}")
+        if any(overlaps(path, existing.path) for existing in projects):
+            raise ConfigError(f"overlapping project roots: {path}")
+        target = contained(repo, path)
+        local = mapping(contained(repo, path / "ci.yml"))
+        build = mapping(contained(repo, path / "build.yml"))
+        if set(local) - {"schema", "profile", "roots", "dependencies", "execution"}:
+            raise ConfigError(f"repository policy must remain at repository root: {target}")
+        profile = local.get("profile")
+        if not isinstance(profile, str) or profile not in {"library", "catalog", "tool"}:
+            raise ConfigError(f"unknown project profile: {name}")
+        local_roots = local.get("roots")
+        if not isinstance(local_roots, dict) or not local_roots:
+            raise ConfigError(f"project roots must be a non-empty mapping: {name}")
+        for value in local_roots.values():
+            contained(repo, path / relative(value))
+        tasks = build.get("tasks")
+        if not isinstance(tasks, list) or not tasks or not all(
+                isinstance(task, str) and _ID.fullmatch(task) for task in tasks):
+            raise ConfigError(f"invalid project task selection: {name}")
+        projects.append(ProjectRoot(name, path, profile))
+    return RepositoryRoots(tuple(sorted(projects, key=lambda p: p.id)), modules, output, True)
