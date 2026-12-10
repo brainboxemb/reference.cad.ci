@@ -30,11 +30,43 @@ A completed-run collector is necessary because the original run cannot know its 
 
 ## Run identity and files
 
-Logical record root: log/<run-id>/<attempt>/ locally, runs/<run-id>/<attempt>/ in the proposed LOG ref. Never identify history only by branch, latest run or source SHA. Repository ID is part of the identity even when the archive is repository-local.
+Use chronological, human-readable names for completed run attempts. The owner requests timestamp first, duration next, then recognizable PR or permanent lane identification.
+
+Proposed directory format:
+
+```text
+<YYYYMMDD>T<HHMMSS>Z_<duration>s_<context>_<workflow>_<run-id>_a<attempt>
+```
+
+Timestamp is the observed attempt start in UTC, to second precision. Duration is the completed attempt wall time in seconds, rounded to the nearest whole second with a minimum of four digits (never truncated); precise timing stays in timing.json. If start or duration is unavailable, use an explicit unknown marker rather than inventing a value. Use the attempt creation timestamp only as an explicitly recorded fallback for missing start; if neither exists, use unknown-time. Do not use archive collection time.
+
+| Context | Meaning |
+|---|---|
+| pr_<number> | Pull request; target scope separately recorded |
+| main | Permanent MAIN operation |
+| dev | Permanent DEV operation |
+| exp | Permanent EXP operation |
+| test | Authorized TEST operation, not ordinary PR feedback |
+| other | Other or unresolvable operation |
+
+Examples (illustrative, not actual archived runs):
+
+```text
+runs/
+  20261210T135136Z_0027s_pr_8_ci_48560959318_a1/
+  20261210T135300Z_0018s_dev_ci_48561000001_a1/
+  20261210T135500Z_0009s_main_pages_48561000002_a1/
+  20261210T135700Z_0012s_test_pages_48561000003_a1/
+  20261210T135900Z_0031s_exp_ci_48561000004_a1/
+```
+
+Logical record root is log/<run-name>/ locally and runs/<run-name>/ in the proposed LOG ref. During execution, staging uses the immutable repository ID/run ID/attempt key because final duration is not known yet. The collector derives the final display name only after completion, from verified metadata and the authorized run purpose. The workflow token is a stable validated workflow identifier (e.g. ci, pages, merge-policy), not arbitrary title or branch text. Unknown duration uses unknown-duration in place of the seconds token; an unresolved PR number must not be invented.
+
+Canonical identity remains repository ID + GitHub run ID + attempt, independent of the display name. Reruns get their own timestamp, duration and attempt suffix. Deduplicate by canonical identity, not display name; preserve the first finalized path and append recovery receipts if missing data is recovered later. Never rename an accepted historical directory because metadata or duration was corrected. A generated run index maps canonical identities to paths and supports filtering by context, workflow, outcome and source. No need to parse names to recover authoritative fields. Sort by UTC timestamp for human navigation; unknown timestamps are separately identified in the index.
 
 | File | Authority and contents |
 |---|---|
-| manifest.json | Schema, repository name/ID, workflow path/revision, event, run ID, attempt, run URL, head ref/SHA, base ref/SHA if applicable, actual tested tree/commit when observed, intended scope, collector revision, GitHub conclusion, completeness, file inventory |
+| manifest.json | Schema, repository name/ID, workflow path/revision, event, run ID, attempt, run URL, head ref/SHA, base ref/SHA if applicable, actual tested tree/commit when observed, intended scope, collector revision, GitHub conclusion, display name and its timestamp/duration basis, completeness, file inventory |
 | configuration.json | Requested source config identities and allowlisted effective values, branch policy, execution settings, reference version, runtime/dependency pins; source paths and digests |
 | plan.json | Resolved project/module/model/task/check inventory, prerequisite edges, expected outputs, full/focused/reuse mode and plan digest |
 | decisions.json | Ordered owner decisions with stable reason codes, affected item, selected/excluded outcome and linked inputs |

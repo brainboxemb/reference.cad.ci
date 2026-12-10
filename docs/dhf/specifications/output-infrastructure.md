@@ -18,5 +18,6 @@ Candidate verification requirements for issue #9. Design authorities: [outputs](
 | LOG-04 | Raw and structured records have integrity, retention and availability metadata. No secret leakage or untrusted execution. |
 | LOG-05 | Concurrent append and repeated collection preserve all records; missing data is recoverable without rewriting history or rerunning builds. |
 | LOG-06 | Human summary and agent-readable records refer to the same evidence; retrieval cost and storage growth are measured. |
+| LOG-07 | Completed attempt directories are chronologically readable (UTC timestamp, wall duration, PR/lane, workflow, run ID and attempt); canonical identity and idempotence do not depend on the display name. Unknown metadata is explicit. |
 
 The pilot's proposed raw retention is not a final long-term retention approval. Final schema, reason-code list and mandatory evidence fields must be accepted with the pilot before general distribution.

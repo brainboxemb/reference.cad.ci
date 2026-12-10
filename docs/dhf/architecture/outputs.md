@@ -30,7 +30,7 @@ Arrows express data dependencies, not mandatory workflow chaining. A documentati
 
 ## Namespaces and physical storage
 
-Three independent axes: output kind, scope (main/test/dev/exp), and project ID. Run identity is an additional axis for historical evidence, not a source branch or project. TEST denotes candidate review output, not the independent acceptance repository.
+Three independent axes: output kind, scope (main/test/dev/exp), and project ID. Run identity is an additional axis for historical evidence, not a source branch or project. LOG directory names start with UTC timestamp, then elapsed seconds and recognizable run context; see [run naming](run-evidence.md#run-identity-and-files). TEST denotes candidate review output, not the independent acceptance repository.
 
 Proposed physical layout follows existing CBPF scope refs rather than a new monolithic generated branch. The existing catalog's single build branch with scope directories is a migration input, not a second preferred layout.
 
@@ -39,7 +39,7 @@ Proposed physical layout follows existing CBPF scope refs rather than a new mono
 | BUILD | build/<scope>/<project>/ | refs/heads/build/<scope>, project directories |
 | DOC | doc/<scope>/<project>/ | refs/heads/doc/<scope>, project directories |
 | PAGES | pages/<scope>/ | refs/heads/gh-pages, scoped routes |
-| LOG | log/<run-id>/<attempt>/ | refs/heads/log, runs/<run-id>/<attempt>/ (structured records); raw archive storage see run evidence |
+| LOG | log/<run-name>/ | refs/heads/log, runs/<run-name>/ (structured records); raw archive storage see run evidence |
 
 Single-root consumers omit the project path segment for compatibility. The PAGES MAIN route is / and other scope routes are /test/, /dev/, /exp/. Multi-root projects appear below their scope, e.g. /lib/ and /dev/cad/. Shared navigation and assets remain owned by the Pages module. Reserved scope names cannot be project routes. A scope-level manifest indexes project manifests; partial updates retain the original identity of unchanged projects.
 
