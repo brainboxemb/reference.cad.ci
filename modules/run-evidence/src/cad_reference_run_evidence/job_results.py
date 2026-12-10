@@ -140,14 +140,15 @@ def observed_task(jobs, task):
     return {"job_id": j["id"], "conclusion": j.get("conclusion"), **outcomes}
 
 
-def ingest_job(records, run, jobs, client):
+def ingest_job(records, run, jobs, client, *, inventory=None):
     """Attach validated Job plan and per-task receipts to diagnostic sections.
 
     Missing or rejected artifacts remain explicit. No arbitrary archive member
     is extracted, and no producer value replaces the GitHub conclusion.
     """
     _require(run["path"] == ".github/workflows/scenario.yml", "not a Scenario CI run")
-    inventory = client.artifacts(run)
+    if inventory is None:
+        inventory = client.artifacts(run)
     prefix = f"{run['id']}-a{run['run_attempt']}"
     suite = select_named_artifact(run, inventory, f"scenario-suite-{prefix}")
     if suite is not None:

@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 
 from .archive import LocalArchive, scope_mapping
+from .artifact_reference import artifact_reference, unavailable_reference
 from .github import GitHub
 from .job_results import ingest_job
 from .record import EvidenceError, normalize, positive, repository_name, utc, write_candidate
@@ -136,7 +137,8 @@ def require_completion_event(env, event, repository, run_id, attempt, revision):
         raise EvidenceError("completion delivery does not match publication request")
 
 
-def collect_projections(client, repository, run_id, attempt, *, collect_job=False):
+def collect_projections(client, repository, run_id, attempt, *, collect_job=False,
+                        collect_reference=False):
     """Collect API metadata once and isolate any producer-controlled diagnostics."""
     run = client.attempt(positive(run_id), positive(attempt))
     if run.get("path") not in _WORKFLOWS:
@@ -149,11 +151,26 @@ def collect_projections(client, repository, run_id, attempt, *, collect_job=Fals
     except EvidenceError:
         jobs, complete = [], False
     records = public_record(repository, run_id, attempt, run, jobs, jobs_complete=complete)
+    inventory = None
+    inventory_failed = False
+    if collect_reference:
+        try:
+            inventory = client.artifacts(run)
+            reference = artifact_reference(run, inventory)
+        except EvidenceError:
+            reference = unavailable_reference(run)
+            inventory_failed = True
+        records["manifest.json"]["diagnostic_artifact"] = reference
     diagnostics = None
     if collect_job and run["path"] == ".github/workflows/scenario.yml":
         diagnostics = deepcopy(records)
         try:
-            ingest_job(diagnostics, run, jobs, client)
+            if inventory_failed:
+                raise EvidenceError("artifact inventory unavailable")
+            if collect_reference:
+                ingest_job(diagnostics, run, jobs, client, inventory=inventory)
+            else:
+                ingest_job(diagnostics, run, jobs, client)
         except EvidenceError:
             diagnostics = deepcopy(records)
             diagnostics["manifest.json"]["job_plan"] = {"availability": "rejected-or-unavailable"}
@@ -161,10 +178,12 @@ def collect_projections(client, repository, run_id, attempt, *, collect_job=Fals
     return records, diagnostics
 
 
-def collect_public(client, repository, run_id, attempt, *, collect_job=False):
+def collect_public(client, repository, run_id, attempt, *, collect_job=False,
+                   collect_reference=False):
     """Retain the existing read-only collector interface."""
     metadata, diagnostics = collect_projections(
-        client, repository, run_id, attempt, collect_job=collect_job)
+        client, repository, run_id, attempt, collect_job=collect_job,
+        collect_reference=collect_reference)
     return diagnostics if diagnostics is not None else metadata
 
 
@@ -195,6 +214,7 @@ def main():
     parser.add_argument("--collector-revision", required=True)
     parser.add_argument("--publish", action="store_true")
     parser.add_argument("--collect-job", action="store_true")
+    parser.add_argument("--collect-artifact-reference", action="store_true")
     parser.add_argument("--archive-scope", action="append", default=[], metavar="WORKFLOW=PATH")
     parser.add_argument("--output", type=Path, default=Path("log"))
     args = parser.parse_args()
@@ -212,7 +232,8 @@ def main():
     token = os.environ.get("GH_TOKEN")
     client = GitHub(repository, token)
     metadata, diagnostics = collect_projections(
-        client, repository, args.run_id, args.attempt, collect_job=args.collect_job)
+        client, repository, args.run_id, args.attempt, collect_job=args.collect_job,
+        collect_reference=args.collect_artifact_reference)
     records = diagnostics if diagnostics is not None else metadata
     folder = write_candidate(args.output, records, args.collector_revision)
     if not args.publish:
