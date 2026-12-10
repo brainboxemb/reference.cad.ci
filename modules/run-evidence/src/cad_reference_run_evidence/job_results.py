@@ -70,12 +70,15 @@ def validate_plan(data, run):
              "Job source or identity mismatch")
     owner = job["owner"]
     _keys(owner, "root source tests")
-    _require(all(_path(owner[k]) for k in owner)
-             and all(owner[k].startswith(owner["root"] + "/") for k in ("source", "tests")),
+    standalone = owner["root"] == "."
+    _require(all(_path(owner[k]) for k in ("source", "tests"))
+             and (standalone or (_path(owner["root"]) and all(
+                 owner[k].startswith(owner["root"] + "/") for k in ("source", "tests")))),
              "invalid Job owner paths")
     config = job["configuration"]
-    expected_paths = {"ci.yml", *(owner["root"] + "/" + name for name in
-                                  ("ci.yml", "build.yml", "tasks.yml"))}
+    expected_paths = ({"ci.yml", "build.yml", "tasks.yml"} if standalone else
+                      {"ci.yml", *(owner["root"] + "/" + name for name in
+                                    ("ci.yml", "build.yml", "tasks.yml"))})
     _require(isinstance(config, dict) and set(config) == expected_paths
              and all(isinstance(v, str) and _HEX.fullmatch(v) for v in config.values()),
              "invalid Job configuration hashes")

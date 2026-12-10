@@ -116,3 +116,12 @@ class JobTests(unittest.TestCase):
                     for ident in ("a", "b", "c")])
                 with self.assertRaises(ConfigError):
                     execute_job(self.repo, job, output)
+
+    def test_standalone_consumer_root_uses_no_parent_configuration(self):
+        root = self.repo / "roots/minimal"
+        (self.repo / "ci.yml").unlink()
+        job = resolve(root, "minimal", "example", self.request)
+        self.assertEqual({"root": ".", "source": "src", "tests": "tests"}, job["owner"])
+        self.assertEqual({"ci.yml", "build.yml", "tasks.yml"}, set(job["configuration"]))
+        self.assertEqual("failure", execute_job(root, job, self.repo / "standalone-results")["conclusion"])
+        self.assertEqual(job, verify(root, job))

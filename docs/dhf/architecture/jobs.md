@@ -30,3 +30,7 @@ Owner correction: planning, execution and verification of short scenarios must s
 The single-runner suite retains one bounded archive. LOG reads the grouped plans, receipts and measured suite duration with one artifact download. Individual task outcomes are producer-reported; GitHub observes the suite runner only. The previous matrix evidence format is supported for historical reading. Public LOG publication still excludes producer data pending the publication safety gate.
 
 The reference's own small source test suites likewise share a single runner and environment. The local CI tool owns discovery, dependency setup and test execution; workflow YAML only calls it. This change does not alter consumer CI or independent Pages builds.
+
+## Standalone consumer roots (issue #36)
+
+A single consumer with a local profile and source/tests roots can resolve and execute a Job with its own directory as the repository argument. It does not read an enclosing CI configuration or sibling product roots. Its plan uses owner root `.` and local configuration paths; Git supplies the actual containing checkout revision. The existing multi-root entrypoint and historical diagnostic format remain supported. The fixture's external test installs the selected reference snapshot into the consumer root before executing; the source checkout is not the runtime import path. No new configuration file is introduced. Existing tasks.yml is under owner review and is not expanded here.

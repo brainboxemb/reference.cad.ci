@@ -8,13 +8,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 from time import perf_counter
 from concurrent.futures import ThreadPoolExecutor
 
-from .roots import ConfigError, _ID, contained, load_roots, mapping, relative
+from .roots import ConfigError, ProjectRoot, _ID, contained, load_roots, mapping, relative
 from .runner import execute_python_tests
 
 _SHA = re.compile(r"[0-9a-f]{40}")
@@ -52,7 +52,15 @@ def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
     """
     repo = repo.resolve()
     roots = load_roots(repo)
-    project = next((p for p in roots.projects if p.id == project_id), None)
+    if roots.multi:
+        project = next((p for p in roots.projects if p.id == project_id), None)
+    else:
+        config = mapping(repo / "ci.yml")
+        profile = config.get("profile")
+        if (not isinstance(project_id, str) or not _ID.fullmatch(project_id)
+                or profile not in ("library", "catalog", "tool")):
+            raise ConfigError("Job requires a configured consumer profile")
+        project = ProjectRoot(project_id, PurePosixPath("."), profile)
     if project is None or project.profile is None:
         raise ConfigError("Job requires a configured project root")
     if not isinstance(job_id, str) or not _ID.fullmatch(job_id) or len(job_id) > 80:
@@ -156,7 +164,8 @@ def _execute_task(repo, job, task_id, output):
             try:
                 execute_python_tests(contained(repo, relative(owner["source"])),
                                      contained(repo, relative(owner["tests"])),
-                                     cwd=contained(repo, relative(owner["root"])), pattern=task["test"])
+                                     cwd=repo if owner["root"] == "." else contained(repo, relative(owner["root"])),
+                                     pattern=task["test"])
             except subprocess.CalledProcessError as exc:
                 code = exc.returncode if exc.returncode > 0 else 1
             else:
