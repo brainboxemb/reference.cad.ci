@@ -83,6 +83,8 @@ def inspect_runs(client, repository, repository_id, scopes, run_ids, index, reco
                                              jobs_complete=False)["manifest.json"]
                     row["scope"] = scopes[run["path"]]
                     row["conclusion"] = observed["conclusion"]
+                    row["head_sha"] = observed["head_sha"]
+                    row["workflow_path"] = observed["workflow_path"]
                     if key not in index["runs"]:
                         row["status"] = "missing"
                     elif key not in records:
