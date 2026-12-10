@@ -13,15 +13,15 @@ Both reference repositories use issue-to-main PRs, independent local tooling and
 | CAD fixture | Model source and expected geometry present; engine execution not tested |
 | Snapshot assembly and installation | Implemented and tested on unpublished candidates; no official release |
 | Merge and cleanup policy | Implemented with Unit Tests; live writes not enabled |
-| Run evidence | Collection and local archive tested; automatic durable publication not enabled |
+| Run evidence | Automatic public metadata LOG active in the test repository; separate own CI and minimal fixture scopes verified (test PR #13). Detailed Job diagnostics remain artifacts. |
 | Hugo | Four scope fixtures built and checked; human documentation website not published |
 | BUILD, DOC, PAGES publication | Architecture defined; complete publication not implemented |
 
 ## Next work
 
 1. Make documentation easy to read from the repository and publish the maintained documentation sources using the existing Hugo style. Keep source and rendered website in sync; avoid duplicated architecture text.
-2. Finish test MAIN CI Build and the read-only LOG completion-event collector (test PR #6); verify event binding before enabling any writes.
-3. Implement and test durable LOG publication, including retry and recovery, safe handling of mutable PR associations, and explicit raw log retention policy.
+2. Verify LOG health and bounded recovery planning (#24); qualify trusted recovery separately.
+3. Retain verified diagnostic references and separate performance summaries (#25); define explicit raw log retention policy. Consolidate consumer CI scheduling (#19) before adoption.
 4. Complete BUILD, DOC and PAGES publication independently, then exercise actual CAD and tool adapters.
 5. Publish the first tested versioned reference snapshot and implement the consumer update action.
 6. Exercise live merge and cleanup in isolated fixtures; test exact-head cleanup, pagination and authorization. Adopt in product repositories only after successful Integration Tests.
