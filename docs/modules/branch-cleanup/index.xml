@@ -11,23 +11,23 @@
 &lt;/thead&gt;
 &lt;tbody&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/7ee2f468aceaeaf58c7117ec380a11dccf4efb46/modules/branch-cleanup/src/cad_model_branch_cleanup/config.py" target="_blank" rel="noopener"&gt;config.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc742779b74881fa4161866e8c2a8ed864f31d5a/modules/branch-cleanup/src/cad_model_branch_cleanup/config.py" target="_blank" rel="noopener"&gt;config.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;Parse branch policy from root ci.yml&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/7ee2f468aceaeaf58c7117ec380a11dccf4efb46/modules/branch-cleanup/src/cad_model_branch_cleanup/policy.py" target="_blank" rel="noopener"&gt;policy.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc742779b74881fa4161866e8c2a8ed864f31d5a/modules/branch-cleanup/src/cad_model_branch_cleanup/policy.py" target="_blank" rel="noopener"&gt;policy.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;Pure temporary-branch and eligibility rules&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/7ee2f468aceaeaf58c7117ec380a11dccf4efb46/modules/branch-cleanup/src/cad_model_branch_cleanup/service.py" target="_blank" rel="noopener"&gt;service.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc742779b74881fa4161866e8c2a8ed864f31d5a/modules/branch-cleanup/src/cad_model_branch_cleanup/service.py" target="_blank" rel="noopener"&gt;service.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;Post-merge and sweep orchestration&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/7ee2f468aceaeaf58c7117ec380a11dccf4efb46/modules/branch-cleanup/src/cad_model_branch_cleanup/github.py" target="_blank" rel="noopener"&gt;github.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc742779b74881fa4161866e8c2a8ed864f31d5a/modules/branch-cleanup/src/cad_model_branch_cleanup/github.py" target="_blank" rel="noopener"&gt;github.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;GitHub query and delete operations&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/7ee2f468aceaeaf58c7117ec380a11dccf4efb46/modules/branch-cleanup/src/cad_model_branch_cleanup/__main__.py" target="_blank" rel="noopener"&gt;&lt;strong&gt;main&lt;/strong&gt;.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc742779b74881fa4161866e8c2a8ed864f31d5a/modules/branch-cleanup/src/cad_model_branch_cleanup/__main__.py" target="_blank" rel="noopener"&gt;&lt;strong&gt;main&lt;/strong&gt;.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;CLI and dependency wiring&lt;/td&gt;
 &lt;/tr&gt;
 &lt;/tbody&gt;
@@ -43,5 +43,5 @@ E --&amp;gt; F[Report deletion]
 &lt;/pre&gt;
 &lt;/div&gt;&lt;p&gt;This diagram reflects the existing implementation, not the desired safe deletion guarantee. Post-merge currently trusts event fields, and sweep checks open and merged PRs by branch name. Neither binds deletion to the exact qualified head; the adapter queries only the first page and treats some deletion failures as no-ops. A reused or advanced branch must not be deleted. These gaps require correction and independent negative tests before enabling writes.&lt;/p&gt;
 &lt;h2 data-hextra-search-id="verification"&gt;Verification&lt;span class="hx:absolute hx:-mt-20" id="verification"&gt;&lt;/span&gt;
-&lt;a href="#verification" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/7ee2f468aceaeaf58c7117ec380a11dccf4efb46/modules/branch-cleanup/tests/test_policy.py" target="_blank" rel="noopener"&gt;Pure policy tests&lt;/a&gt; and &lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/7ee2f468aceaeaf58c7117ec380a11dccf4efb46/modules/branch-cleanup/tests/test_service.py" target="_blank" rel="noopener"&gt;service tests&lt;/a&gt; cover branch classification and basic deletion eligibility. Add exact-head, race, pagination and GitHub error behavior tests; live deletion acceptance belongs to the independent test repository.&lt;/p&gt;
-&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/7ee2f468aceaeaf58c7117ec380a11dccf4efb46/modules/branch-cleanup/docs/architecture.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
+&lt;a href="#verification" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc742779b74881fa4161866e8c2a8ed864f31d5a/modules/branch-cleanup/tests/test_policy.py" target="_blank" rel="noopener"&gt;Pure policy tests&lt;/a&gt; and &lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc742779b74881fa4161866e8c2a8ed864f31d5a/modules/branch-cleanup/tests/test_service.py" target="_blank" rel="noopener"&gt;service tests&lt;/a&gt; cover branch classification and basic deletion eligibility. Add exact-head, race, pagination and GitHub error behavior tests; live deletion acceptance belongs to the independent test repository.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc742779b74881fa4161866e8c2a8ed864f31d5a/modules/branch-cleanup/docs/architecture.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>

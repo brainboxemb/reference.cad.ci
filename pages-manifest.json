@@ -96,7 +96,7 @@
     },
     {
       "path": "categories/index.html",
-      "sha256": "248f30052c5c2b8904212dd8e509049503b3762bdcd6a1144a37dea63a856866",
+      "sha256": "410df023e60c6e5e668a3fac151a51b812c6740b6acac3c0bcde8727b26fd66c",
       "size": 99765
     },
     {
@@ -111,217 +111,217 @@
     },
     {
       "path": "docs/agent-guidance/index.html",
-      "sha256": "91d30baf74c6c4100e31c58af5701bf4a436842f30e121890f061dd86fdd3bec",
+      "sha256": "b71c6ca3ddaea64c883c38c47fbbc0bd6910f4239a26c916e92d5748e2c2cf9d",
       "size": 190633
     },
     {
       "path": "docs/architecture/ci/index.html",
-      "sha256": "83518d6cae1648e8fe28593439c888e500f49c2a0523ac1e4b95c53faaa9e9d2",
+      "sha256": "3e27ce23fc6029f0b6da08e23fda0bb0b6060e9024f4627846ad66475b3433c9",
       "size": 184801
     },
     {
       "path": "docs/architecture/configuration/index.html",
-      "sha256": "8500841c03d0e87041895cc3ba4a0114ad53e871e21f343450c14ccc94e57263",
+      "sha256": "dded95cae34b89c6d3622bf737c93beb065f3d5241b5d00f5b5b4b9544e65a7f",
       "size": 188487
     },
     {
       "path": "docs/architecture/distribution/index.html",
-      "sha256": "d937bf5960d61a1ed83b98316851d45ae9851b7f1ab2ec27f77211cb0da03454",
+      "sha256": "4218a7b881b3124f5840d55cd778521ffe5057d860bcb4f4514df73f18fc286f",
       "size": 192216
     },
     {
       "path": "docs/architecture/index.html",
-      "sha256": "e6ebb9bbe5860f7854e3860a6bf0faa940c2af355d868c248e748e539d0414fc",
+      "sha256": "a8b1eb5b0bc9253c62fdf8c2ff969bdf7f057f5e4d3128c2260e29067a3c105f",
       "size": 175398
     },
     {
       "path": "docs/architecture/index.xml",
-      "sha256": "9e6b2f76ca754e9c23391eca3d9e75ede10bb886a6d763ca655c00f2aab8691b",
-      "size": 103811
+      "sha256": "7bde3f7351b7349668ff5c1df0ad4bd0ad5661df39c4d43038afad993ad7f744",
+      "size": 104975
     },
     {
       "path": "docs/architecture/jobs/index.html",
-      "sha256": "cc05a56c626024e224f30cdeb94b52d33950843d1b9191d0e2b9bc7bd6b7c577",
+      "sha256": "955ba833d57f2f5fc5c1df25357fb0f4a7ed6268e8b4fe77d7686e839605cb92",
       "size": 185504
     },
     {
       "path": "docs/architecture/merge-policy/index.html",
-      "sha256": "bd56c21680aae06afa44bdad49fa1b4e4cc82bf52fafb541741f2f7efbb43105",
+      "sha256": "2f042431a65b274ea42f63ccc5d502dc64d9569b43ac125213a2a4c87b291380",
       "size": 177499
     },
     {
       "path": "docs/architecture/multi-root/index.html",
-      "sha256": "d00930f17fad908e11fad8ff79a463908f04c9b5e8c091887fffa6239cc57a70",
+      "sha256": "a71b09e71c488776ad71a7183dac3c693e986b8b5a9985eb480356ae6c586f86",
       "size": 177878
     },
     {
       "path": "docs/architecture/outputs/index.html",
-      "sha256": "5bd95863b8a359b1bdc642a32095f0054a0d1b7ca697d5be40d14670f3928f2a",
+      "sha256": "003cd543dbc371aef6e5eddc25dfc533dfc34d89d4078ab4e95713b226ba7f73",
       "size": 189059
     },
     {
       "path": "docs/architecture/publication/index.html",
-      "sha256": "017fe9ded3bc5ca589de157cddf09045ed5249937c6809ffc273e24d5ebc7f4f",
+      "sha256": "ff7da66f8eeeb8015d551dec610757878b6ce5aead50cc34123ad612b6174e4b",
       "size": 186810
     },
     {
       "path": "docs/architecture/repository-structure/index.html",
-      "sha256": "c8b0210a826595f0f265ab757cdd790db6889cf78d48b7e10a7caa09c66dcf76",
+      "sha256": "b5b794a2a3187764166d0916d9d01eb61c38f8bdf53d9709a435a526068683d0",
       "size": 177583
     },
     {
       "path": "docs/architecture/run-evidence/index.html",
-      "sha256": "6bb72648b9e3278b4792c5bb563b36d0c9b7e5935cc7a738a03f6357055a85fa",
-      "size": 207505
+      "sha256": "996327956a11c0d2f50d8dffb6838a68b4d3fe9237c7c4f154689e803b3d5d91",
+      "size": 209686
     },
     {
       "path": "docs/architecture/website/index.html",
-      "sha256": "5b29fd22e34365816af0d587f57b6d58c8669baf4b5b7ef51350b9da9cfc7c68",
+      "sha256": "5bec950fb0f0e98af988267d0ffc3ca2568b82f49db2707bc171369c8984b312",
       "size": 176090
     },
     {
       "path": "docs/changes/0001-bootstrap/index.html",
-      "sha256": "1b32e0ad5af4015fac19e5f239ab6cd6995198832fa207a09042266540931008",
+      "sha256": "055e0e68890f131f38755b9b1962ff267b9949b26bfe94150ccac79065e4291c",
       "size": 171860
     },
     {
       "path": "docs/changes/0002-policy-baseline/index.html",
-      "sha256": "b864051f68db7185685589eff774d4b3e952d414adcf1a38748f93358ee2ad56",
+      "sha256": "22f2a636e63283b5b30f5fbd26f9fa0d4c918532fec8d5db728468fe4545bdac",
       "size": 173524
     },
     {
       "path": "docs/changes/0003-hugo-fixture/index.html",
-      "sha256": "26c41501017dfa2a208d068644186c98c26c756e017cec3d5d13a9c2e0ac1f33",
+      "sha256": "b3fb245e3c7a43712a31fbb775454e9c80074c63f6ff5d71385267cc4b01d23b",
       "size": 171201
     },
     {
       "path": "docs/changes/0004-module-ownership/index.html",
-      "sha256": "512e445b626da745bc48d13b303ff4bcb5d00f90f1d127f569d06e9f76bb83fa",
+      "sha256": "7cb92a08efe35209f087095076ee65230d5044a1f17716b608fc538e12c72e23",
       "size": 173017
     },
     {
       "path": "docs/changes/0005-versioned-distribution/index.html",
-      "sha256": "29ccf32638dcbc1540001208307d3c1ba00c6032c82e352107531e5905e65363",
+      "sha256": "e4eec5736383762972d5e9d0d98acf0c5775c07371d6112b3f34166f188524b7",
       "size": 172290
     },
     {
       "path": "docs/changes/0006-snapshot-assembly/index.html",
-      "sha256": "f86d2c31ee0d45848b266f9dfc852923ec5492fefda839e902f4820365010b57",
+      "sha256": "b9fe9847c74922d5c2d15850a9dff712ac34382a78768d14cda84e53bc697732",
       "size": 171696
     },
     {
       "path": "docs/changes/0007-snapshot-copy/index.html",
-      "sha256": "416bb5ed87659e6682217460c5b9cd8cd053eba3d8f83bc157a35ab692cf4335",
+      "sha256": "8cf46fc59e76f422129983f8d14199e64f8f9bc3950b2049aa3412fc4e816b95",
       "size": 172705
     },
     {
       "path": "docs/changes/0008-module-discovery/index.html",
-      "sha256": "b9d8162df7757715f223bd978c48c709ed0570110c7a7e7cc5cd5f764b614922",
+      "sha256": "70c0b4f2bef344aa15ecb68fc655ad9e7ae7d9e0357f78459ebe01e89e088183",
       "size": 172473
     },
     {
       "path": "docs/changes/0009-project-host-checks/index.html",
-      "sha256": "57a31254f8a38d47c85ee96bd8fb9274563d7124f351de93919e005ed260fec4",
+      "sha256": "8305e19b61b0fbe3311c6941d64d985f288f3efbba29c0027cdd5fa4cff66a61",
       "size": 172735
     },
     {
       "path": "docs/changes/0010-output-architecture/index.html",
-      "sha256": "4623c106da052e9be4365ec334549a6be8b6fcf7b8afd84594f17fe36efe8a18",
+      "sha256": "6b56a02a228a2bdf1e339ff60f937deb6e7bbcc4aa599fff88667e40dc351298",
       "size": 174180
     },
     {
       "path": "docs/changes/0011-run-evidence-pilot/index.html",
-      "sha256": "ca3ba6885d5f5e451655a7242a5a26bfe3cd7b8a353c814c31ea48c82f233ca2",
+      "sha256": "8f141bb876f42decc7419e3dae41a47d9edfda5c08f1ee1d11853bacc26a636b",
       "size": 173681
     },
     {
       "path": "docs/changes/0012-producer-receipt-ingestion/index.html",
-      "sha256": "6a691cf40deb6db3b2152d822f5101e7a100af6acc45d882ac6c4a71cfc4ab7c",
+      "sha256": "68d5b1d4f22359063cc5e17860fcce99521277c6bf503dbd28eeea935a7f02ce",
       "size": 172794
     },
     {
       "path": "docs/changes/0013-host-plan-evidence/index.html",
-      "sha256": "c5251cb56acbaa9359bd4fd26aa416d814cce0d3a753e68caecbd1f1b2310e84",
+      "sha256": "afe72ed1e763c4f68ce05d2ccc818c991efd156df2b324b7b442842ffea1b716",
       "size": 171402
     },
     {
       "path": "docs/changes/0014-host-plan-ingestion/index.html",
-      "sha256": "b0b6a823fa40efdf04f237663e9d42c8c44345bd45df810fc2cabdcd0753a250",
+      "sha256": "9334df62b4563b3dc119d72175d681e88a918f3032d6c538b3ad3d7fff383f8a",
       "size": 171875
     },
     {
       "path": "docs/changes/0015-local-log-archive/index.html",
-      "sha256": "1537b650d5d5618bbe2092b137c139e8afcef21a4704f96373ed719203370ca9",
+      "sha256": "f092fcc2881766001c30490b87bd59a5791765fd127b93c203b4206a08daf140",
       "size": 172626
     },
     {
       "path": "docs/changes/0016-remote-log-publication/index.html",
-      "sha256": "355a7db15f3bca9bd4c941f4e1e00de2536b0c00591a868d605ae08e46d757e7",
+      "sha256": "003169ad0716699df34b963e0692cbca7a6bf12e27bf11e3f494d30c8cf132b2",
       "size": 172338
     },
     {
       "path": "docs/changes/0017-integrated-reference/index.html",
-      "sha256": "a2abc663054acd301ba6b3d1fc253cc96eef23d0fa7ecf7ef822693dfce264c3",
+      "sha256": "43c46d893c96e51072b17df8ba6cce09475f65eab8cd9cff469592c8c6956a5b",
       "size": 174024
     },
     {
       "path": "docs/changes/0018-local-reference-root/index.html",
-      "sha256": "30acfa59c19c20789b5cc689a7ce82818dfb82a7fdf640ba3b8e64fc271e4ce4",
+      "sha256": "7f02c577f567d1cee91f5720204d9b8526c334ce41e0beff07e1555e2225f4a4",
       "size": 171584
     },
     {
       "path": "docs/changes/0019-lightweight-reference-development/index.html",
-      "sha256": "c33b8ece985fd8a127bd84a8f5076fb530b0cdc0436532b0fe108864316ae928",
+      "sha256": "303ab58873e83a71631aa40542444cd7beaae8ef059bfff83da8e47fde43364d",
       "size": 172642
     },
     {
       "path": "docs/changes/0020-ci-terminology/index.html",
-      "sha256": "590094775b25d25cc2dd948545e2f3682226f4bab1e954f31991972e709be6a7",
+      "sha256": "0eb3fd64ea608179bf100dbf1fe824f9895276ab06ca2606056e336101344ccd",
       "size": 171011
     },
     {
       "path": "docs/changes/0021-documentation-entrypoint/index.html",
-      "sha256": "b389ac8c0e57556dba3125e331fb81cbd02dc1c12b5b8a5118bfee3ac4d00f71",
+      "sha256": "def9de82a9eb325dd7c292e4c622fb22b761e301b85b7689be0777df07bffa9b",
       "size": 171047
     },
     {
       "path": "docs/changes/0022-independent-reference-pages/index.html",
-      "sha256": "7b81b838e6aa110af21a124f23c8554bbb4f58bc0e5c81889eacda45221d8dcd",
+      "sha256": "3a1596ff8408bffd1eff0a04c96e1a7a699a09d65922f278e4071a28a07e78df",
       "size": 171981
     },
     {
       "path": "docs/changes/0023-job-plans/index.html",
-      "sha256": "2c16ea652601440cafb7536ee2d648ca700309f4ddbce89f93c66ba352884e83",
+      "sha256": "17b2c20529592c1bde99337d92a81ad58de1ef7da4381b9ae214c7b25a87bfd4",
       "size": 171140
     },
     {
       "path": "docs/changes/0024-scenario-log-collection/index.html",
-      "sha256": "8ffcb6f00533588a3283d6d01524a55fa051a7cd193cd6a9fc64716d61a7d403",
+      "sha256": "d333aad235e2c99e76870f40576bed961d772d8db5e6e4abaa2778fe55c5525d",
       "size": 170959
     },
     {
       "path": "docs/changes/0025-job-diagnostics/index.html",
-      "sha256": "30a9fa2abab2456d50bbd8f071f523becdc6696266bef9a2c31e9243ffff7735",
+      "sha256": "61d47e72b49dd6b87a31d95ec7c091447c5266e39751755c5417d2677d0c1acc",
       "size": 172104
     },
     {
       "path": "docs/changes/0026-single-runner-baseline/index.html",
-      "sha256": "2862c4fda28505ace2845c8a6b577754d799efe27dba726f6be47a72c794f5e1",
+      "sha256": "a5bfae3d43aabee68ba044fb78eacca85058d8f8e8549b7eb81b159ddb51e224",
       "size": 172209
     },
     {
       "path": "docs/changes/index.html",
-      "sha256": "1c7765f924f25ca2b1d07a1a249060ac4bab31f402c8fed4ca526a68c4d9ee93",
+      "sha256": "9c25366c4e1f77bd166582d0bb8a730f3a7303c8e1dfb8ddd826b8ca51b728d9",
       "size": 170154
     },
     {
       "path": "docs/changes/index.xml",
-      "sha256": "dd60ea8ce6ab9cc44da6dd0c8f32d5ff302d71fafa106bb8e7bf9193addad473",
+      "sha256": "2d6d9938f4f1a39b39c5f699b8a2401c6dfcb5561c9818d5e62ef872f6bfeb38",
       "size": 35036
     },
     {
       "path": "docs/engineering/index.html",
-      "sha256": "adfed09976085f409136a4dc4a735fe1165e63fd74a77793be391cf5b79e0f74",
+      "sha256": "a254f7cdbe51c5c007e430cac5afec34f098d8ce3b092f9ee5de57de37cd5720",
       "size": 171011
     },
     {
@@ -331,7 +331,7 @@
     },
     {
       "path": "docs/history/index.html",
-      "sha256": "d28cdacc62f7123364ae540e68286e50165167fdd41db98c5d50a0ee85d1540e",
+      "sha256": "4b2a1beae95c98cd8f644a7e9a822135823f7f11709d71c55bee676ae2938b8a",
       "size": 168840
     },
     {
@@ -341,137 +341,137 @@
     },
     {
       "path": "docs/index.html",
-      "sha256": "cdc665f926af825f1413767503fcf484ffb1287ce3875b195825c4956a48a32c",
+      "sha256": "b3de9ae54940e2c53e241b8aadf108e7b891c4a00e1bce9599117c973e0a2fd4",
       "size": 177375
     },
     {
       "path": "docs/index.xml",
-      "sha256": "3c150ff5acd6b1e441bfa324807ff5da9706fcca2a9d6aff474fdb6fbd7a03e2",
-      "size": 209398
+      "sha256": "c490f3e89cb9be746305a0c7e13301e730f8b61dec656c5b1254f1341111a161",
+      "size": 210562
     },
     {
       "path": "docs/local-development/index.html",
-      "sha256": "535fbdd5c8a4a886494054f12d7957e5d0eee219f72b6f2b2fa652728a54ace8",
+      "sha256": "f8a4d35499f60712b66b911eb59792f404ef91758c87e153766365f62597c4e4",
       "size": 173234
     },
     {
       "path": "docs/modules/branch-cleanup/architecture/index.html",
-      "sha256": "af69963694242e6653d05d9e5d37391388057c128f448138e8c4a77771848b91",
+      "sha256": "cba41b9ab9fffc782e2fde8972b2bf27eaf35332e8a1d99b7ba1189933cb876f",
       "size": 182303
     },
     {
       "path": "docs/modules/branch-cleanup/index.html",
-      "sha256": "c92ce6b6cdd199165e08db0abff0adf963da7b2e574cbc2fe92409bb6b2a66db",
+      "sha256": "71a4330b495e091ce318b4365aeaf06d1eedccd94a3d881cd789bc74f26b4534",
       "size": 170859
     },
     {
       "path": "docs/modules/branch-cleanup/index.xml",
-      "sha256": "d43f9d5e8579766d9146c593266be34d49939a9eeaaebaebdd2fac4e4479a851",
+      "sha256": "cee64383f0cb854e25561615c3b2963c432f6c109580bf71180140fe969f9a49",
       "size": 5397
     },
     {
       "path": "docs/modules/ci/architecture/index.html",
-      "sha256": "d59ff44a5bc69146e905cbe5e5592781b23d5e3ad6d8f7551c9cac6deee03e9e",
+      "sha256": "672b0fbab5309990a7dec23ad706124d43a4bf00c19279245760aaab42e66ad5",
       "size": 183982
     },
     {
       "path": "docs/modules/ci/index.html",
-      "sha256": "5a32d748cba92fe7763eff0a6b9487adaece2d5371d2eb1ff3f83d49b8a93b3e",
+      "sha256": "b13d8ca2235ed3b12cf23f7624bf01a31d857adddede691b7ef96f128b8f1f65",
       "size": 170074
     },
     {
       "path": "docs/modules/ci/index.xml",
-      "sha256": "d5bc75cb9d38ba9aca70b151bbd81f6e5b3e3718d391eae7c387664bd6e056f4",
+      "sha256": "505e38d25c4519cd77b1f968d2562e0863e9efb033bf41ea5002171c7121c3e2",
       "size": 8487
     },
     {
       "path": "docs/modules/index.html",
-      "sha256": "a83055da8e3a660d1732ac262e8938dd894c81883f36c92f590968b3b823a004",
+      "sha256": "06fe5f60dba864d612d90cf9e74aca3f44c2137d2baf9aee1c4eeca5112803eb",
       "size": 167982
     },
     {
       "path": "docs/modules/index.xml",
-      "sha256": "5d003e17f041e6ecd8a914774c20eab9f9ba7e463cf2ecd6a43534e95be78114",
+      "sha256": "1e3758f332af829361aaf161c805fd2c7770be85065a24880dace7207c718d7e",
       "size": 8750
     },
     {
       "path": "docs/modules/merge-policy/architecture/index.html",
-      "sha256": "0d35f2c5cf7ddd55991127d78bcb1367df3d53a6e1ab7930f55622f78f25cb02",
+      "sha256": "5431858481f61c7a0bc6b8f6d9f67a48297a0fe2247d8d4b2daf49f71c54d1f7",
       "size": 183734
     },
     {
       "path": "docs/modules/merge-policy/index.html",
-      "sha256": "b31b08b92eee9064609f8fdfff1838eeb224fdf0785e02b6a0ee842f43dbf5f4",
+      "sha256": "96c35ba14334d30d40e23a885eca7395695c48dabd5615651b159a50de67e93b",
       "size": 170717
     },
     {
       "path": "docs/modules/merge-policy/index.xml",
-      "sha256": "83f20f8f9100725c3847489c0cfdc26f8a89723363ff78c496f9aedb6bffaf48",
+      "sha256": "8e93ece1ea38e26ed870020c25191e80bbe13037cd5f0c897229fbbd6fe95f65",
       "size": 5037
     },
     {
       "path": "docs/modules/release/architecture/index.html",
-      "sha256": "f6bb836018712c74c98da64cbfcaa0763e4c42bd7198979e38f87dc2a8218902",
+      "sha256": "43393ce4cfe55c1f05b26123e8182974a9883ed6300d8c1c09abb20fe9af64aa",
       "size": 182577
     },
     {
       "path": "docs/modules/release/index.html",
-      "sha256": "db759ff03d85570074d4816536349e79c51c957da3a358023979ff41758c3c4c",
+      "sha256": "cbe22c0da6790a4f937648c180770c1fef20979452f89b19780b2a2c46a202a4",
       "size": 171967
     },
     {
       "path": "docs/modules/release/index.xml",
-      "sha256": "76847f2072d13f1ce2e0745e25d4cf81d08abd5090f60c314ef01bc268ea9b52",
+      "sha256": "17dcab4d39138bdd5aa042bd3127fe69d20724f08fa244bbfc08e5367ab30b97",
       "size": 5899
     },
     {
       "path": "docs/modules/run-evidence/architecture/index.html",
-      "sha256": "1d18baa0ddd856b1245c8429489515fa3796ce8900c095ba26cf768583e674a9",
+      "sha256": "4015f2780a48920b55bff7f5d7aa33fe4bc22d8a29a80dbfb99f1eabef76b5d7",
       "size": 194642
     },
     {
       "path": "docs/modules/run-evidence/index.html",
-      "sha256": "b359e42a8c75e787bf9b1f40a8d6951ce3aeed5a6e13c4099e0d504d5325cb14",
+      "sha256": "850b0aa27708e4ca175d30fd72264ba00a0b4a2a3d64c9fcd95341c9ff72c625",
       "size": 172243
     },
     {
       "path": "docs/modules/run-evidence/index.xml",
-      "sha256": "6ebee0b1cff436f275132f79ef2b4111471184d1c8b5d95305c368cb629c96ef",
+      "sha256": "b783a1027045a5b2a17a38249639aaefb18552749fa30e5b4f8a2ab7ba9262c0",
       "size": 13791
     },
     {
       "path": "docs/notes/baseline/index.html",
-      "sha256": "f752f23552b3099260e4d2c52de5eae9e6d78e89bfde83c6beaff7bff857712c",
+      "sha256": "f62102e9e2c52c3a73500643c913cacc33c0161be96e32a84392294474b086b3",
       "size": 176076
     },
     {
       "path": "docs/notes/handoff/index.html",
-      "sha256": "5bd65f1c60118c91179bcc8c1ac0001c0660749c47e47eef290ba8c9c91c85e1",
+      "sha256": "cfe0216ff524800aedcd7df90b8f5f4efb1f9765ac3713795320b076592a6a9b",
       "size": 170848
     },
     {
       "path": "docs/notes/index.html",
-      "sha256": "5424be84dc1d2b4c541524ea3c06165d40055a25ea8ab7cbb9ba610ed885f852",
+      "sha256": "52e5070cc75f58ce985d8e0d38232639c1aadaaa6c7f3d6a477e27e9d6687ec8",
       "size": 169304
     },
     {
       "path": "docs/notes/index.xml",
-      "sha256": "e983371b7ac39b743e66916f7779bea0d38ea4a32a134e435f7180ff5703b047",
+      "sha256": "c0bd383d9b94d7f6157c8f634f5b2d81e1f9c2e06bb7e804a38e8eaef33e1fde",
       "size": 11383
     },
     {
       "path": "docs/notes/plan/index.html",
-      "sha256": "2422e10f6084686e21d655c47782b6cf1e0b0cc54acc8bcce4df51ba905c708a",
+      "sha256": "559f267131ce3c255badba81a699d6a1e78f50c8b1d6b34d0793993645178765",
       "size": 187455
     },
     {
       "path": "docs/overview/index.html",
-      "sha256": "b702a679c66daa1c6c1ff16f8cc8ffa3a92633b9b569aae5e3706ed3fc88b41e",
+      "sha256": "e433331337ebdaa4b8a99f91b738a36b23d858b550bb90790d701c67a58b915a",
       "size": 178300
     },
     {
       "path": "docs/risks/index.html",
-      "sha256": "abdee0c3dca60c6707b804aca2c816e6430eedcc861553485d7ff0eb87f597d9",
+      "sha256": "4e1950688d58d8014ad46fa2f2c356dbb784fcee9e94e7a57a365d76a521b1d0",
       "size": 169482
     },
     {
@@ -481,48 +481,48 @@
     },
     {
       "path": "docs/specifications/index.html",
-      "sha256": "6de97ba7b134d213a36eb907f2e19a2b45be397ef407347ab1d145434b586064",
+      "sha256": "b3294fc1c14af5c86e674f400b9b34325766f21b9f0f3b40c45713d7ab934151",
       "size": 169455
     },
     {
       "path": "docs/specifications/index.xml",
-      "sha256": "4ff994dcda697722e1d8f5e415cb10a7d4150a0cb9e29f989b16bd92562f95a5",
+      "sha256": "0276d45ae4d1987132f58102cdf620dca214be3c9142b3d6dbd0ae1bda426a86",
       "size": 4838
     },
     {
       "path": "docs/specifications/output-infrastructure/index.html",
-      "sha256": "07b9c1cee39ca953c4ca0f8c715672f56a37b2db0b5bbdd5b6fe0af140e70e7b",
+      "sha256": "5051fa7c6a5826641a22334a6e51f1a9ec8f3aee1cb7ee0c834f43353f70fe29",
       "size": 180938
     },
     {
       "path": "docs/verification/audit/index.html",
-      "sha256": "295210e25e5fffd94ba7efdc586016cffb0a28d7de619b5b491b3b9a43102ddb",
+      "sha256": "20c36d4d5f7d678ff0c54e41cfbb0bf8c284e576a79a0a84834a6c2c3a2c4b03",
       "size": 178334
     },
     {
       "path": "docs/verification/index.html",
-      "sha256": "d6568eb5d949cbd8357aaeb8deff43d4d3657a300a817ec7420e82ec555f174c",
+      "sha256": "f813362eb4ae1e3e1aa33d9b4e83cbfadc9a1fc874ec6e1acf6017ff6527ea95",
       "size": 169525
     },
     {
       "path": "docs/verification/index.xml",
-      "sha256": "5bad8c9d6852ffc3837b4b5e11cf4753148e6030fbe726f40b5d27210dbb9b29",
+      "sha256": "ea1d0151d6b8ee9bd7375c7539b461ad9649923d9d8f148c0d39d4953299492f",
       "size": 21661
     },
     {
       "path": "docs/verification/output-infrastructure/index.html",
-      "sha256": "aafcbc3c4894bfbbe6039ed8fff7bd0eb1c63dab4b6dd6c53841b8f97a4b86db",
+      "sha256": "24f76c2907175d77a95db321eeea23dd063150d375f98f4b411a90d20efae995",
       "size": 201839
     },
     {
       "path": "docs/website-source/index.html",
-      "sha256": "8fb04e8d86c31c981e800d5da230333b321a913a54b3ce1f9a36101945c1a386",
+      "sha256": "d22e736fe13e6949262f3cbeabe191b12d64143a00b9e922c4b6322627f553d9",
       "size": 170974
     },
     {
-      "path": "en.search-data.min.3955e27d732cca4eeb3a25d49b1bf8fb6eb2f66bcd920bab674c6f100602d6f4.json",
-      "sha256": "3955e27d732cca4eeb3a25d49b1bf8fb6eb2f66bcd920bab674c6f100602d6f4",
-      "size": 131339
+      "path": "en.search-data.min.6911ecb796bf288d9a68e42c4f21c38dad525d960c26e7155e2a0cf3e1da042b.json",
+      "sha256": "6911ecb796bf288d9a68e42c4f21c38dad525d960c26e7155e2a0cf3e1da042b",
+      "size": 132213
     },
     {
       "path": "en.search-dialog.min.fda123910557b5b3a328696105af51f85abc3cfc6784387c49b11b5b857b256f.js",
@@ -530,13 +530,13 @@
       "size": 7466
     },
     {
-      "path": "en.search.min.31fba684697687146480562bbf615ade504a7f9445a96122929672d67e77b34a.js",
-      "sha256": "31fba684697687146480562bbf615ade504a7f9445a96122929672d67e77b34a",
+      "path": "en.search.min.b0c0a1eb70e753056f7bf5a60cf9a4a954ca4c1bf91beab47c53686a68e96740.js",
+      "sha256": "b0c0a1eb70e753056f7bf5a60cf9a4a954ca4c1bf91beab47c53686a68e96740",
       "size": 2734
     },
     {
       "path": "examples/index.html",
-      "sha256": "760c2dd676fd2b74353f8a603283d454f7f8b5fc9f97a45875e84fec743900a1",
+      "sha256": "4cbb783e31c4d362d06ea37a76ed63cecd262b70ee1e36142983661102d181f9",
       "size": 98934
     },
     {
@@ -576,7 +576,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "bd285b1779a234ae565c52e60ce7be6bec20b4a8220cc015cc0ce785ac54b710",
+      "sha256": "fff624519c5cd4ea8ac119bb83aa803cb62e09fda1839e896bba4d3d02e9f491",
       "size": 13561
     },
     {
@@ -616,7 +616,7 @@
     },
     {
       "path": "tags/index.html",
-      "sha256": "f3890ed5ba14cb547acda37e44e00e7e39eb3999f8fb83212261b96a8d391122",
+      "sha256": "a9c96f22267a9d2136cdfa2c003ae3d99b4437107a961be8d57fbb54d362e1d2",
       "size": 99723
     },
     {
@@ -626,7 +626,7 @@
     },
     {
       "path": "verification/index.html",
-      "sha256": "b3ab160a8c77fd9ee2e33b34de94d1e8cffb4cf5e4820becc96b0081ae76a416",
+      "sha256": "00784ff7b5dd173a3785a3bd4297cb853ebf9d2c95e6d8ecf3f5e9fce2b19b3a",
       "size": 96593
     },
     {
@@ -640,5 +640,5 @@
   "repository": "brainboxemb/reference.cad.ci",
   "schema": 1,
   "scope": "main",
-  "source_sha": "7ee2f468aceaeaf58c7117ec380a11dccf4efb46"
+  "source_sha": "bc742779b74881fa4161866e8c2a8ed864f31d5a"
 }
