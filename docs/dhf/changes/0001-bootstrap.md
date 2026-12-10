@@ -1,0 +1,3 @@
+# I001 — Reference repository bootstrap
+
+Owner requested a new reference and independent test repository, DHF/Notes, agent skills, audits, merge/cleanup and MAIN/TEST/DEV/EXP with Hugo. Scope: establish initial documentation, source inventory and task routing without changing consumers. Initial main bootstrap is necessary before a merge policy exists; later integration must use the qualified policy. Acceptance: both repositories accessible, documentation coherent, baseline pinned, proposed vs qualified status explicit. Executable gates are subsequent work; no qualification claim in this record.

@@ -1,0 +1,21 @@
+# Merge policy and cleanup
+
+Candidate baseline from SCPF.
+
+| Source → target | Strategy |
+|---|---|
+| issue/fix/feature/docs/chore/* → dev or exp | Squash |
+| dev → main | Explicit promotion, merge commit |
+| dev → exp | Synchronization, merge commit |
+| exp → dev | Reviewed integration, merge commit |
+| main → dev | Stable synchronization, merge commit |
+| release/* → main | Squash, restricted release metadata |
+| docs/* → main | Squash, narrow approved governance exception |
+| exp → main | Forbidden |
+| Unknown, generated or fork source | Reject unless explicitly approved |
+
+Owner-authorized /merge checks actor, PR state, branch pair, exact head and required green evidence. No direct API merge or auto-merge fallback. /merge-resolved is restricted to conflicted permanent branch PRs with separate reviewed exact-tree evidence; qualify before enabling. No shared branch rebase or force push.
+
+Cleanup after merge and authorized /cleanup-branches sweep. Verify exact head identity, merged PR evidence and absence of open work/newer unmerged commits. Squash requires PR evidence, not ancestry alone. Protect main, dev, exp, build, gh-pages, snapshots and declared permanent refs. Never delete fork or unknown branches. Idempotent sweep; report failures and skipped refs. Check GitHub token-trigger semantics. Generated TEST retention is separate.
+
+Source: [SCPF policy](https://github.com/brainboxemb/lib.py.solidcraft.forge/tree/92a32a8d08ae7dd50579a19f72edfaf21c3ce5f9/modules/merge-policy) and [cleanup](https://github.com/brainboxemb/lib.py.solidcraft.forge/tree/92a32a8d08ae7dd50579a19f72edfaf21c3ce5f9/modules/branch-cleanup). Inspect cleanup for exact-head and pagination gaps before activating.

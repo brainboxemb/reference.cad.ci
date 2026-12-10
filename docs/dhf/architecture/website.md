@@ -1,0 +1,5 @@
+# Hugo website and style
+
+Use existing Hugo + Hextra, not a new frontend. [CAD style authority](https://github.com/brainboxemb/meta.cad.solidcraft/blob/main/docs/hugo-pages-styling.md) defines palette, typography and visual verification. [Library template](https://github.com/brainboxemb/template.cad.library/tree/main/site) and [catalog](https://github.com/brainboxemb/2026-011-02.cad.solidcraft/tree/main/site) are implementation inputs.
+
+Light mode: white opaque header/panels, #f6f8fb canvas, #182235 text, #195eb8 accent, #dbe3ef border. Segoe UI/system fonts; readable dark mode. Header/content alignment, red development warning, experimental status, information block, revision/status, tables, code, mobile navigation and accessible focus. Keep product-specific API, model and download views specialized. Pin versions; verify links, base routes, light/dark desktop/mobile render screenshots, not just Hugo exit status. Reference site demonstrates the components with fixture content. Sharing mechanism pending measured comparison; no mandatory live theme service.

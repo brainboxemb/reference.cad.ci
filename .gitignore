@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+/build/
+/site/public/
+/site/resources/_gen/
