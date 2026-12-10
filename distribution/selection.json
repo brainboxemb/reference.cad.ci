@@ -70,6 +70,7 @@
   "modules/run-evidence/tests/test_capture.py": "modules/run-evidence/tests/test_capture.py",
   "modules/run-evidence/tests/test_github.py": "modules/run-evidence/tests/test_github.py",
   "modules/run-evidence/tests/test_host_plan.py": "modules/run-evidence/tests/test_host_plan.py",
+  "modules/run-evidence/tests/test_job_results.py": "modules/run-evidence/tests/test_job_results.py",
   "modules/run-evidence/tests/test_publish.py": "modules/run-evidence/tests/test_publish.py",
   "modules/run-evidence/tests/test_receipt.py": "modules/run-evidence/tests/test_receipt.py",
   "modules/run-evidence/tests/test_record.py": "modules/run-evidence/tests/test_record.py",

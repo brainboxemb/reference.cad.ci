@@ -133,7 +133,7 @@ def require_completion_event(env, event, repository, run_id, attempt, revision):
         raise EvidenceError("completion delivery does not match publication request")
 
 
-def collect_public(client, repository, run_id, attempt):
+def collect_public(client, repository, run_id, attempt, *, collect_job=False):
     """Retain a partial attempt record even if the jobs API is unavailable."""
     run = client.attempt(positive(run_id), positive(attempt))
     if run.get("path") not in _WORKFLOWS:
@@ -145,7 +145,14 @@ def collect_public(client, repository, run_id, attempt):
         complete = True
     except EvidenceError:
         jobs, complete = [], False
-    return public_record(repository, run_id, attempt, run, jobs, jobs_complete=complete)
+    records = public_record(repository, run_id, attempt, run, jobs, jobs_complete=complete)
+    if collect_job and run["path"] == ".github/workflows/scenario.yml":
+        try:
+            ingest_job(records, run, jobs, client)
+        except EvidenceError:
+            records["manifest.json"]["job_plan"] = {"availability": "rejected-or-unavailable"}
+        records["manifest.json"]["publication_profile"] = "read-only-job-diagnostics"
+    return records
 
 
 def require_collector_checkout(revision):
@@ -183,19 +190,7 @@ def main():
     require_collector_checkout(args.collector_revision)
     token = os.environ.get("GH_TOKEN")
     client = GitHub(repository, token)
-    records = collect_public(client, repository, args.run_id, args.attempt)
-    if args.collect_job and records["manifest.json"]["workflow_path"] == ".github/workflows/scenario.yml":
-        # Separate read-only diagnostic projection. Never passed to RemoteArchive.
-        run = client.attempt(args.run_id, args.attempt)
-        try:
-            jobs = client.jobs(args.run_id, args.attempt)
-        except EvidenceError:
-            jobs = []
-        try:
-            ingest_job(records, run, jobs, client)
-        except EvidenceError:
-            records["manifest.json"]["job_plan"] = {"availability": "rejected-or-unavailable"}
-        records["manifest.json"]["publication_profile"] = "read-only-job-diagnostics"
+    records = collect_public(client, repository, args.run_id, args.attempt, collect_job=args.collect_job)
     folder = write_candidate(args.output, records, args.collector_revision)
     if not args.publish:
         print(folder)

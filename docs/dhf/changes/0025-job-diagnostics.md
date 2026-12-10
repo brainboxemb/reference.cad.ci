@@ -1,0 +1,3 @@
+# Read-only Job diagnostics
+
+Add bounded ingestion of exact Scenario CI plan and task-result artifacts using the existing receipt transport. Record plan, configuration hashes, decisions, per-task timings, producer status and independently observed GitHub execution/skip step outcome. Distinguish missing, rejected and producer-reported evidence. Do not execute or extract the artifacts and do not allow this diagnostic projection to publish to the public LOG ref. The public metadata projection remains unchanged. Unit Tests exercise exact identities, corrupt archives, absent receipts and the write gate. Independent tests use a real Scenario CI run.

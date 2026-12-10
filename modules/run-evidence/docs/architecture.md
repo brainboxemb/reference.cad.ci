@@ -36,3 +36,7 @@ The collector currently creates local candidates only and marks all records part
 Live pilot status: local Git archive and file-based remote lease tests passed; the generated LOG ref in the test repository has an empty index. Default-branch LOG workflow is proposed in test PR #6 with read-only permissions. Actual workflow_run delivery and remote GitHub write have not been qualified. The public projection intentionally does not include producer configuration, full plan or raw bytes.
 
 Completion pilot hardening: validate the actual workflow_run delivery even in read-only mode, and verify the checked-out collector Git revision against the reviewed pin. Normalize public timestamps to UTC or null. If the completed run is identified but job inventory retrieval fails, retain a partial run with explicit missing inventory instead of losing the entire record. These are unit-qualified behaviors until the default-branch workflow is activated.
+
+## Job diagnostics
+
+[job_results.py](../src/cad_reference_run_evidence/job_results.py) reuses the bounded artifact inventory, ZIP digest and retrieval layer. It accepts exactly the three plan JSON members and one task-result JSON member per attempt/task, with strict schema and source/plan/task binding. It separates GitHub-observed execution/skip step outcomes from producer results and monotonic spans. Missing or rejected receipts never replace the actual workflow conclusion. Use --collect-job only for read-only diagnostics; --publish cannot be combined with it. See [Jobs](../../../docs/dhf/architecture/jobs.md).
