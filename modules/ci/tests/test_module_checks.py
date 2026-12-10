@@ -1,6 +1,10 @@
 """Qualify discovery and execution without a hard-coded module inventory."""
 
 import tempfile
+import os
+import subprocess
+import sys
+import json
 from pathlib import Path
 from unittest.mock import patch
 import unittest
@@ -61,3 +65,13 @@ class ModuleChecks(unittest.TestCase):
             self.skipTest("symlinks unavailable")
         with self.assertRaises(ConfigError):
             plan(self.repo)
+
+    def test_cli_accepts_relative_repository_from_workspace(self):
+        source = Path(__file__).resolve().parents[1] / "src"
+        env = dict(os.environ, PYTHONPATH=str(source))
+        result = subprocess.check_output(
+            [sys.executable, "-m", "cad_reference_ci.module_checks", "plan"],
+            cwd=self.repo, env=env, text=True,
+        )
+        self.assertEqual({"include": [{"module": "a"}, {"module": "b"}]},
+                         json.loads(result))

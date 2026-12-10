@@ -11,6 +11,7 @@ class PythonModule:
     watch: tuple[str, ...]
 
 def discover_modules(repo, project):
+    repo = repo.resolve()
     root = contained(repo, project.modules)
     result = {}
     for child in sorted(root.iterdir()):
