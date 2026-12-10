@@ -26,3 +26,6 @@ Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integ
 
 ## CI performance baseline
 Keep short related tasks on one runner with one environment setup. Do not allocate a runner to every task, scenario, planning or verification phase. Split only when a measured benefit or an actual platform/resource/isolation requirement justifies it. Establish the minimal wall-time baseline before optimizing larger builds. Keep execution and verification logic in owned software, not inline Python, shell programs or long orchestration sequences in workflow YAML. Workflows declare triggers, permissions, environment and concise tool entrypoints. Independent output publication and LOG collection remain asynchronous.
+
+## Local infrastructure ownership
+Keep reference-local software under `_local_root/modules/<owner>/src` and its tests under `_local_root/modules/<owner>/tests`. Do not distribute `_local_root` or use loose tools/checks/tests directories alongside the local modules. Consumer execution belongs to the installed reference copy in each fixture root, not the reference source checkout.

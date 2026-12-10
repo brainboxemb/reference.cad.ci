@@ -7,11 +7,11 @@ import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "_local_root/tools" / (name + ".py"))
+    spec = importlib.util.spec_from_file_location(name, ROOT / "_local_root/modules/pages/src" / (name + ".py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

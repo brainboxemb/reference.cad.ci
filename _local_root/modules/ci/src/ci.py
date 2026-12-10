@@ -83,12 +83,13 @@ def execute_all(root):
     install(requirements)
     failures = []
     rows = []
-    suites = [("local", root / "_local_root/tests"), *modules.items()]
+    suites = [("local-ci", root / "_local_root/modules/ci/tests"),
+              ("local-pages", root / "_local_root/modules/pages/tests"), *modules.items()]
     for name, folder in suites:
         before = perf_counter()
         status = "success"
         try:
-            if name == "local":
+            if name.startswith("local-"):
                 subprocess.run([sys.executable, "-m", "unittest", "discover", "-s",
                                 str(folder), "-v"], cwd=root, check=True)
             else:

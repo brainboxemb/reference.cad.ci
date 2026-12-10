@@ -5,8 +5,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("local_ci", ROOT / "_local_root/tools/ci.py")
+ROOT = Path(__file__).resolve().parents[4]
+spec = importlib.util.spec_from_file_location("local_ci", ROOT / "_local_root/modules/ci/src/ci.py")
 local_ci = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(local_ci)
 
@@ -55,7 +55,7 @@ class LocalTests(unittest.TestCase):
         job = workflow["jobs"]["tests"]
         self.assertNotIn("needs", job)
         self.assertNotIn("strategy", job)
-        self.assertEqual(1, sum("tools/ci.py test-all" in step.get("run", "") for step in job["steps"]))
+        self.assertEqual(1, sum("_local_root/modules/ci/src/ci.py test-all" in step.get("run", "") for step in job["steps"]))
 
     def test_module_dependencies_are_deduplicated(self):
         self.assertEqual(["PyYAML==6.0.2"],
