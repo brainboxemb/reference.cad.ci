@@ -25,7 +25,7 @@ class JobTests(unittest.TestCase):
         for path, content in {
             "ci.yml": "schema: 1\nroots:\n  projects:\n    minimal: roots/minimal\n",
             "roots/minimal/ci.yml": "schema: 1\nprofile: library\nroots:\n  source: src\n  tests: tests\n",
-            "roots/minimal/build.yml": "schema: 1\ntasks: [test]\n",
+            "roots/minimal/build.yml": "schema: 1\ntasks: [job]\n",
             "roots/minimal/tasks.yml": "schema: 1\ntasks:\n  pass: {test: test_pass.py}\n  fail: {test: test_fail.py}\n",
             "roots/minimal/src/__init__.py": "",
             "roots/minimal/tests/test_pass.py": "import unittest\nclass Test(unittest.TestCase):\n def test_value(self): self.assertEqual(1, 1)\n",

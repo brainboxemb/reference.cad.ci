@@ -60,8 +60,8 @@ def resolve(repo, project_id, job_id, requested):
     root = contained(repo, project.path)
     config = mapping(root / "ci.yml")
     build = mapping(root / "build.yml")
-    if "test" not in build["tasks"]:
-        raise ConfigError("test task is not enabled for project")
+    if not {"test", "job"}.intersection(build["tasks"]):
+        raise ConfigError("test or explicit job task is not enabled for project")
     registry_path = contained(repo, project.path / "tasks.yml")
     registry = mapping(registry_path)
     if set(registry) != {"schema", "tasks"} or not isinstance(registry["tasks"], dict):
