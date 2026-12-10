@@ -1,12 +1,13 @@
 """Actual subprocess host checks on separate project roots."""
 
 import json
+import hashlib
 import subprocess
 import tempfile
 from pathlib import Path
 import unittest
 
-from cad_reference_ci.project_checks import plan, run
+from cad_reference_ci.project_checks import plan, resolve_plan, run
 from cad_reference_ci.roots import ConfigError
 
 
@@ -84,3 +85,28 @@ class ProjectChecks(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "uncommitted"):
             run(self.repo, "test", "lib")
         self.assertFalse((self.repo / "build/test/lib/host-tests.json").exists())
+
+    def test_decisions_are_from_the_actual_host_plan(self):
+        result, evidence = resolve_plan(self.repo, ["lib/src/fixture.py"])
+        self.assertEqual({"include": [{"project": "lib"}], "without_host_tests": []}, result)
+        self.assertEqual(result, evidence["plan"])
+        self.assertEqual([
+            {"subject": "project:cad", "selected": False, "reason": "ROOT_UNCHANGED"},
+            {"subject": "project:lib", "selected": True, "reason": "ROOT_CHANGED"},
+            {"subject": "project:lib:host-tests", "selected": True, "reason": "HOST_TESTS_SELECTED"},
+            {"subject": "project:tool", "selected": False, "reason": "ROOT_UNCHANGED"},
+        ], evidence["decisions"])
+        self.assertEqual(hashlib.sha256(json.dumps(result, sort_keys=True,
+            separators=(",", ":")).encode()).hexdigest(), evidence["plan_sha256"])
+        self.assertGreaterEqual(evidence["elapsed_seconds"], 0)
+        self.assertEqual(["lib"], [row["project"] for row in
+                                   evidence["effective_configuration"]["evaluated_host_checks"]])
+
+    def test_full_and_shared_selection_distinguish_missing_host_checks(self):
+        for changed, reason in ((None, "FULL_REQUESTED"), (["ci.yml"], "SHARED_CHANGE")):
+            with self.subTest(changed=changed):
+                result, evidence = resolve_plan(self.repo, changed)
+                self.assertEqual(["cad"], result["without_host_tests"])
+                self.assertEqual(reason, evidence["decisions"][0]["reason"])
+                self.assertEqual({"subject": "project:cad:host-tests", "selected": False,
+                                  "reason": "HOST_TESTS_NOT_CONFIGURED"}, evidence["decisions"][1])

@@ -67,18 +67,24 @@ class RepositoryRoots:
     output: PurePosixPath
     multi: bool
 
+    def selection(self, changed_paths=None):
+        """Return the actual selected roots and a reason for every root."""
+        paths = None if changed_paths is None else tuple(relative(value) for value in changed_paths)
+        if paths is None:
+            reasons = {p.id: "FULL_REQUESTED" for p in self.projects}
+        elif not self.multi:
+            reasons = {p.id: "SINGLE_ROOT" for p in self.projects}
+        elif any(not any(path.is_relative_to(p.path) for p in self.projects)
+                 for path in paths):
+            reasons = {p.id: "SHARED_CHANGE" for p in self.projects}
+        else:
+            reasons = {p.id: "ROOT_CHANGED" if any(path.is_relative_to(p.path) for path in paths)
+                       else "ROOT_UNCHANGED" for p in self.projects}
+        return tuple(p for p in self.projects if reasons[p.id] != "ROOT_UNCHANGED"), reasons
+
     def affected(self, changed_paths) -> tuple[ProjectRoot, ...]:
         """Any path outside product roots is shared; select all conservatively."""
-        if not self.multi:
-            return self.projects
-        selected = set()
-        for value in changed_paths:
-            path = relative(value)
-            matches = [p for p in self.projects if path.is_relative_to(p.path)]
-            if not matches:
-                return self.projects
-            selected.update(p.id for p in matches)
-        return tuple(p for p in self.projects if p.id in selected)
+        return self.selection(changed_paths)[0]
 
     def output_path(self, scope: str, project: str) -> PurePosixPath:
         if scope not in _SCOPE or project not in {p.id for p in self.projects}:
