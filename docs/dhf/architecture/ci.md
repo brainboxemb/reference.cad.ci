@@ -46,3 +46,5 @@ Use existing selection/discovery and batch execution, not a new framework. Libra
 ## Integrated executable candidate
 
 The central CI workflow discovers Python modules from module-local ci.yml files, then runs their existing tests independently. Its required reusable Pages workflow builds and verifies the four Hugo scope fixtures; no deployment. The isolated policy/release/log CI workflows are superseded by this single orchestration. Product execution, full BUILD/DOC/PAGES/LOG publication, merge/cleanup activation and immutable release are not accepted yet. See [multi-root planning](multi-root.md) and [distribution](distribution.md).
+
+The reference's own CI is now implemented in [_local_root](../../../_local_root/README.md). It discovers and tests source packages directly, without using the distributed CI planner. Consumer workflow sources reside in `workflows/`; the independent test repository qualifies their installed copies. The reference's local Hugo check remains read-only. No consumer merge workflow is active in the reference repository.

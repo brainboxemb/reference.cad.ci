@@ -13,6 +13,8 @@ One reusable reference for CAD CI, build evidence, merge and cleanup policy, ver
 | Run evidence | [modules/run-evidence](modules/run-evidence/README.md) |
 | Hugo reference site | [site](site/README.md) |
 
+- [Reference-local development infrastructure](_local_root/README.md)
+- [Consumer workflow sources](workflows/)
 - [Architecture](docs/dhf/architecture/README.md)
 - [Agent entrypoint](AGENTS.md)
 - [Current plan](docs/notes/plan.md)

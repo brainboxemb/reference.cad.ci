@@ -99,6 +99,26 @@ class SnapshotTests(unittest.TestCase):
                 after.writestr(path, data)
         return target
 
+    def test_consumer_workflow_is_relocated_not_local_workflow(self):
+        for name, body in (("workflows/ci.yml", "name: Consumer\n"),
+                           (".github/workflows/ci.yml", "name: Local\n"),
+                           ("_local_root/ci.yml", "schema: 1\n")):
+            target = self.repo / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body)
+        self.git("add", ".")
+        self.git("commit", "-qm", "Workflow fixtures")
+        self.sha = self.git("rev-parse", "HEAD").strip()
+        archive, manifest = self.build(paths={".github/workflows/ci.yml": "workflows/ci.yml"})
+        self.assertEqual([".github/workflows/ci.yml"], [r["path"] for r in manifest["files"]])
+        with ZipFile(archive) as z:
+            self.assertIn(b"name: Consumer", z.read(".github/workflows/ci.yml"))
+            self.assertNotIn(b"name: Local", z.read(".github/workflows/ci.yml"))
+        for selection in ([".github/workflows/ci.yml"], ["_local_root/ci.yml"],
+                          ["workflows/ci.yml"], {"tool.py": "workflows/ci.yml"}):
+            with self.subTest(selection=selection), self.assertRaises(SnapshotError):
+                self.build("forbidden.zip", selection)
+
     def test_exact_commit_and_selection(self):
         (self.repo / "tool.py").write_bytes(b"print('dirty')\n")
         archive, manifest = self.build()

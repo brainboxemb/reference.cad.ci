@@ -68,6 +68,30 @@ def _paths(paths) -> tuple[str, ...]:
     return tuple(result)
 
 
+def distribution_paths(selection):
+    """Map consumer destination to exact tracked source; legacy lists remain valid."""
+    if isinstance(selection, dict):
+        targets = _paths(list(selection))
+        sources = _paths(list(selection.values()))
+        if len(targets) != len(sources):
+            raise SnapshotError("duplicate distribution source")
+        result = {target: selection[target] for target in targets}
+    else:
+        result = {path: path for path in _paths(selection)}
+    for target, source in result.items():
+        if (source.split("/")[0].casefold() == "_local_root"
+                or target.split("/")[0].casefold() == "_local_root"
+                or source.casefold().startswith(".github/workflows/")):
+            raise SnapshotError("reference-local infrastructure is not distributable")
+        if target != source:
+            if (not target.startswith(".github/workflows/")
+                    or source != "workflows/" + target.removeprefix(".github/workflows/")):
+                raise SnapshotError("unsupported distribution relocation")
+        elif source.startswith("workflows/"):
+            raise SnapshotError("consumer workflow must be mapped to .github/workflows")
+    return result
+
+
 def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -202,11 +226,13 @@ def _zip_write(archive: ZipFile, path: str, data: bytes, mode: str = "100644") -
 def assemble(repo: Path, sha: str, version: str, paths, output: Path) -> dict:
     """Write a deterministic distribution archive from the selected commit."""
     version, sha = _version(version), _source_sha(sha)
-    source = read_source(repo, sha, paths)
+    mapping = distribution_paths(paths)
+    source = read_source(repo, sha, list(mapping.values()))
     stamped = {}
     records = []
     total = 0
-    for path, (mode, raw) in source.items():
+    for path, original in mapping.items():
+        mode, raw = source[original]
         data, marker = stamp(path, raw, version)
         total += len(data)
         if len(data) > _MAX_FILE or total > _MAX_TOTAL:

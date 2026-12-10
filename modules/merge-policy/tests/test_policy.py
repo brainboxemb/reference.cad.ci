@@ -270,7 +270,10 @@ class MergePolicyTests(unittest.TestCase):
 
     def test_workflow_forwards_full_owner_command(self):
         root = Path(__file__).resolve().parents[3]
-        workflow = (root / ".github/workflows/merge-policy.yml").read_text(
+        source = root / "workflows/merge-policy.yml"
+        if not source.is_file():
+            source = root / ".github/workflows/merge-policy.yml"
+        workflow = source.read_text(
             encoding="utf-8"
         )
         self.assertIn("MERGE_COMMAND: ${{ github.event.comment.body }}", workflow)

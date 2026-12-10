@@ -11,59 +11,52 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: reference-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   plan:
-    name: Discover shared modules
+    name: Reference-local checks and discovery
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
-      count: ${{ steps.plan.outputs.count }}
     steps:
-      - name: Check out exact candidate
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install CI runtime
+      - name: Install local runtime
         run: python -m pip install PyYAML==6.0.2
-      - name: Discover configured modules
+      - name: Verify local infrastructure boundary
+        run: python -m unittest discover -s _local_root/tests -v
+      - name: Discover source modules
         id: plan
-        env:
-          PYTHONPATH: modules/ci/src
-        run: python -m cad_reference_ci.module_checks plan --github-output "$GITHUB_OUTPUT"
+        run: python _local_root/tools/ci.py plan --github-output "$GITHUB_OUTPUT"
 
   modules:
     name: Module tests (${{ matrix.module }})
     needs: plan
-    if: needs.plan.outputs.count != '0'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - name: Check out exact candidate
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install CI runtime
+      - name: Install local runtime
         run: python -m pip install PyYAML==6.0.2
-      - name: Run selected module tests
+      - name: Qualify reference source directly
         env:
-          PYTHONPATH: modules/ci/src
           MODULE_ID: ${{ matrix.module }}
-        run: python -m cad_reference_ci.module_checks run --module "$MODULE_ID"
+        run: python _local_root/tools/ci.py run --module "$MODULE_ID"
 
   pages:
     uses: ./.github/workflows/pages.yml

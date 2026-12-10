@@ -11,7 +11,9 @@ Candidate standard. Reuse [portfolio documentation guidance](https://github.com/
 | docs/notes/ | Current plan, handoff, research, proposals, archive |
 | modules/ | Executable owners: ci, build, verification, documentation, pages, run-evidence, merge-policy, branch-cleanup, release |
 | site/ | Hugo source, layouts and assets |
-| .github/workflows/ | Orchestration only |
+| .github/workflows/ | Reference-local orchestration only; excluded from distribution |
+| _local_root/ | Reference-local configuration, tooling and tests; excluded from distribution |
+| workflows/ | Consumer workflow sources mapped to .github/workflows/ in snapshots |
 | ci.yml | Durable declarative CI policy |
 | build.yml | Focused work selection, not expanded inventories |
 

@@ -1,4 +1,4 @@
-name: Pages fixture
+name: Reference-local Pages fixture
 
 on:
   workflow_call:
