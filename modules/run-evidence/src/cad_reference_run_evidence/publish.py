@@ -7,6 +7,7 @@ into a public ref. The local archive owner supplies append-only Git mechanics.
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -133,8 +134,8 @@ def require_completion_event(env, event, repository, run_id, attempt, revision):
         raise EvidenceError("completion delivery does not match publication request")
 
 
-def collect_public(client, repository, run_id, attempt, *, collect_job=False):
-    """Retain a partial attempt record even if the jobs API is unavailable."""
+def collect_projections(client, repository, run_id, attempt, *, collect_job=False):
+    """Collect API metadata once and isolate any producer-controlled diagnostics."""
     run = client.attempt(positive(run_id), positive(attempt))
     if run.get("path") not in _WORKFLOWS:
         raise EvidenceError("workflow path is not eligible for LOG collection")
@@ -146,13 +147,32 @@ def collect_public(client, repository, run_id, attempt, *, collect_job=False):
     except EvidenceError:
         jobs, complete = [], False
     records = public_record(repository, run_id, attempt, run, jobs, jobs_complete=complete)
+    diagnostics = None
     if collect_job and run["path"] == ".github/workflows/scenario.yml":
+        diagnostics = deepcopy(records)
         try:
-            ingest_job(records, run, jobs, client)
+            ingest_job(diagnostics, run, jobs, client)
         except EvidenceError:
-            records["manifest.json"]["job_plan"] = {"availability": "rejected-or-unavailable"}
-        records["manifest.json"]["publication_profile"] = "read-only-job-diagnostics"
-    return records
+            diagnostics = deepcopy(records)
+            diagnostics["manifest.json"]["job_plan"] = {"availability": "rejected-or-unavailable"}
+        diagnostics["manifest.json"]["publication_profile"] = "read-only-job-diagnostics"
+    return records, diagnostics
+
+
+def collect_public(client, repository, run_id, attempt, *, collect_job=False):
+    """Retain the existing read-only collector interface."""
+    metadata, diagnostics = collect_projections(
+        client, repository, run_id, attempt, collect_job=collect_job)
+    return diagnostics if diagnostics is not None else metadata
+
+
+def append_metadata(publisher, metadata, revision):
+    """Stage only the API-observed projection in a separate disposable directory."""
+    if metadata["manifest.json"].get("publication_profile") != "github-observed-metadata-only":
+        raise EvidenceError("only API-observed metadata can enter the public archive")
+    with tempfile.TemporaryDirectory(prefix="log-public-") as tmp:
+        folder = write_candidate(Path(tmp), metadata, revision)
+        return publisher.append(folder)
 
 
 def require_collector_checkout(revision):
@@ -175,8 +195,6 @@ def main():
     parser.add_argument("--collect-job", action="store_true")
     parser.add_argument("--output", type=Path, default=Path("log"))
     args = parser.parse_args()
-    if args.publish and args.collect_job:
-        raise EvidenceError("producer Job data is only allowed in read-only diagnostics")
     repository = repository_name(args.repository)
     if repository != os.environ.get("GITHUB_REPOSITORY"):
         raise EvidenceError("collector may only target its own repository")
@@ -190,7 +208,9 @@ def main():
     require_collector_checkout(args.collector_revision)
     token = os.environ.get("GH_TOKEN")
     client = GitHub(repository, token)
-    records = collect_public(client, repository, args.run_id, args.attempt, collect_job=args.collect_job)
+    metadata, diagnostics = collect_projections(
+        client, repository, args.run_id, args.attempt, collect_job=args.collect_job)
+    records = diagnostics if diagnostics is not None else metadata
     folder = write_candidate(args.output, records, args.collector_revision)
     if not args.publish:
         print(folder)
@@ -201,7 +221,8 @@ def main():
                GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
                GIT_CONFIG_VALUE_0="AUTHORIZATION: basic " +
                base64.b64encode(("x-access-token:" + token).encode()).decode())
-    result = RemoteArchive(f"https://github.com/{repository}.git", env=env).append(folder)
+    publisher = RemoteArchive(f"https://github.com/{repository}.git", env=env)
+    result = append_metadata(publisher, metadata, args.collector_revision)
     print(json.dumps(result, sort_keys=True))
 
 

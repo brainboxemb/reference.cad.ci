@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from cad_reference_run_evidence.publish import RemoteArchive, collect_public, public_record, require_completion_event, require_collector_checkout
+from cad_reference_run_evidence.publish import RemoteArchive, append_metadata, collect_projections, collect_public, public_record, require_completion_event, require_collector_checkout
 from cad_reference_run_evidence.record import EvidenceError, write_candidate
 from test_record import REPO, SHA, attempt
 
@@ -32,6 +32,50 @@ class RemoteArchiveTests(unittest.TestCase):
         self.assertIsNone(record["manifest.json"]["head_ref"])
         self.assertIsNone(record["manifest.json"]["pr_association"])
         self.assertEqual("not-collected", record["configuration.json"]["availability"])
+
+    def test_diagnostics_and_public_archive_are_independent(self):
+        client = Mock()
+        client.attempt.return_value = attempt(path=".github/workflows/scenario.yml")
+        client.jobs.return_value = []
+
+        def ingest(records, *_args):
+            records["manifest.json"]["job_plan"] = {"availability": "producer-reported"}
+            records["manifest.json"]["missing"].append("diagnostic-only-marker")
+            records["plan.json"]["producer_marker"] = "diagnostic-only-marker"
+            records["results.json"]["producer_results"] = {"marker": "diagnostic-only-marker"}
+
+        with patch("cad_reference_run_evidence.publish.ingest_job", side_effect=ingest):
+            metadata, diagnostics = collect_projections(client, REPO, 123, 1, collect_job=True)
+        client.attempt.assert_called_once_with(123, 1)
+        client.jobs.assert_called_once_with(123, 1)
+        self.assertIn("diagnostic-only-marker", json.dumps(diagnostics))
+        self.assertNotIn("diagnostic-only-marker", json.dumps(metadata))
+        with self.assertRaises(EvidenceError):
+            append_metadata(self.publisher, diagnostics, SHA)
+        result = append_metadata(self.publisher, metadata, SHA)
+        self.assertEqual("appended", result["status"])
+        for name in ("manifest.json", "plan.json", "results.json", "summary.md"):
+            raw = subprocess.check_output(["git", "-C", str(self.remote), "show",
+                                           f"{result['commit']}:{result['path']}/{name}"])
+            self.assertNotIn(b"diagnostic-only-marker", raw)
+        self.assertEqual("unchanged", append_metadata(self.publisher, metadata, SHA)["status"])
+
+    def test_rejected_diagnostics_cannot_mutate_public_metadata(self):
+        client = Mock()
+        client.attempt.return_value = attempt(path=".github/workflows/scenario.yml")
+        client.jobs.return_value = []
+
+        def reject(records, *_args):
+            records["plan.json"]["marker"] = "rejected-marker"
+            raise EvidenceError("invalid producer input")
+
+        with patch("cad_reference_run_evidence.publish.ingest_job", side_effect=reject):
+            metadata, diagnostics = collect_projections(client, REPO, 123, 1, collect_job=True)
+        self.assertNotIn("rejected-marker", json.dumps(metadata))
+        self.assertNotIn("rejected-marker", json.dumps(diagnostics))
+        self.assertEqual({"availability": "rejected-or-unavailable"},
+                         diagnostics["manifest.json"]["job_plan"])
+        self.assertEqual("appended", append_metadata(self.publisher, metadata, SHA)["status"])
 
     def test_remote_append_and_repeat(self):
         record = self.record()

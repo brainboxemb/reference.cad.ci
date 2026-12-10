@@ -40,3 +40,7 @@ Completion pilot hardening: validate the actual workflow_run delivery even in re
 ## Job diagnostics
 
 [job_results.py](../src/cad_reference_run_evidence/job_results.py) reuses the bounded artifact inventory, ZIP digest and retrieval layer. It accepts exactly the three plan JSON members and one task-result JSON member per attempt/task, with strict schema and source/plan/task binding. It separates GitHub-observed execution/skip step outcomes from producer results and monotonic spans. Missing or rejected receipts never replace the actual workflow conclusion. Use --collect-job only for read-only diagnostics; --publish cannot be combined with it. See [Jobs](../../../docs/dhf/architecture/jobs.md).
+
+## Separate public and diagnostic projections
+
+Issue #20: collect exact-attempt API metadata once. Derive a separate deep copy for bounded producer Job ingestion; retain that diagnostic copy only in the Actions artifact. The `--publish --collect-job` combination stages the API-only metadata in a distinct temporary directory and passes only that projection to the existing lease-protected archive. Rejected producer diagnostics do not contaminate the public record. The public archive excludes producer Job data, raw logs and arbitrary branch text. Existing read-only collection remains compatible. Trusted completion-event binding, pin verification, exact LOG ref and bounded retry remain mandatory. Real remote writes are not enabled in the reference repository by this change.
