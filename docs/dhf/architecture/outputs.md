@@ -67,3 +67,5 @@ An output's own final Git commit cannot be embedded in the tree it hashes. The p
 - [CBPF Pages architecture](https://github.com/brainboxemb/lib.py.cad.cbpf/blob/bc3064d91210dbbad967da9184786a335ed24f28/docs/dhf/architecture/documentation.md): Hugo/Hextra, data and presentation boundaries.
 
 Before implementation reconcile these sources with the existing reference distribution and multi-root candidates. Do not copy model-specific logic into generic output owners.
+
+Owner decision (2026-12-10): one permanent generated LOG branch per repository, with all scopes and attempts together; no separate log repository or service. The test repository ref has been initialized with an empty index. Automatic publication and complete raw retention are not yet qualified. LOG must be protected by the eventual merge/cleanup policy.
