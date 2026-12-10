@@ -23,7 +23,7 @@ def attempt(**changes):
         "created_at": "2026-12-10T13:51:34Z",
         "run_started_at": "2026-12-10T13:51:36Z",
         "updated_at": "2026-12-10T13:52:03Z",
-        "pull_requests": [{"number": 8, "head": {"sha": SHA, "repo": {"id": 42}},
+        "pull_requests": [{"number": 8, "head": {"ref": "issue/8", "sha": SHA, "repo": {"id": 42}},
                            "base": {"ref": "dev", "sha": BASE, "repo": {"id": 42}}}],
         **changes,
     }
@@ -46,8 +46,11 @@ class RecordTests(unittest.TestCase):
         manifest = record["manifest.json"]
         self.assertEqual("20261210T135136Z_0027s_pr_8_ci_123_a1", manifest["display_name"])
         self.assertEqual((42, 123, 1), tuple(manifest[k] for k in ("repository_id", "run_id", "attempt")))
-        self.assertEqual("dev", manifest["base_ref"])
-        self.assertEqual(BASE, manifest["base_sha"])
+        self.assertIsNone(manifest["base_ref"])
+        self.assertIsNone(manifest["base_sha"])
+        self.assertEqual("dev", manifest["pr_association"]["base_ref"])
+        self.assertEqual(BASE, manifest["pr_association"]["base_sha"])
+        self.assertTrue(manifest["pr_association"]["head_matches_attempt"])
         self.assertEqual("partial", manifest["completeness"])
 
     def test_permanent_context_and_workflow(self):
@@ -126,3 +129,22 @@ class RecordTests(unittest.TestCase):
                 self.assertEqual(row["size"], len(data))
             with self.assertRaises(EvidenceError):
                 write_candidate(root, records, SHA)
+
+    def test_advanced_pr_head_retains_diagnostic_name_not_historical_base(self):
+        run = attempt()
+        run["pull_requests"][0]["head"]["sha"] = "d" * 40
+        manifest = self.record(run)["manifest.json"]
+        self.assertEqual("20261210T135136Z_0027s_pr_8_ci_123_a1", manifest["display_name"])
+        self.assertEqual(SHA, manifest["head_sha"])
+        self.assertEqual("d" * 40, manifest["pr_association"]["head_sha"])
+        self.assertFalse(manifest["pr_association"]["head_matches_attempt"])
+        self.assertIsNone(manifest["base_sha"])
+        self.assertIsNone(manifest["scope"])
+        self.assertIn("original-pr-event-base", manifest["missing"])
+
+    def test_ambiguous_associations_are_not_guessed(self):
+        run = attempt()
+        run["pull_requests"].append(dict(run["pull_requests"][0], number=9))
+        manifest = self.record(run)["manifest.json"]
+        self.assertEqual("pr_unknown", manifest["context"])
+        self.assertIsNone(manifest["pr_number"])

@@ -128,3 +128,5 @@ Use per-job immutable artifacts named by run/attempt/job, no shared file writes.
 Reuse these records and adapters where possible. First implement the minimum capture/collector slice in the test repository; no external service, new test framework or generic tracing dependency.
 
 First implementation: [run-evidence module](../../../modules/run-evidence/docs/architecture.md). The initial read-only pilot uses a completed-attempt API timing proxy, explicitly labels partial records and observes raw ZIP size/hash without retaining the bytes. TEST purpose receipt, producer instrumentation and durable retention remain open.
+
+Live pilot finding: the GitHub attempt API updates associated PR head/base fields when the PR advances. Use its unique run-linked PR number for diagnostic naming only, with matching repository and head ref. Preserve exact run head independently; store mutable association separately and leave historical base/scope unknown until an original producer receipt is available. Do not lose the readable PR label just because the current PR has advanced.

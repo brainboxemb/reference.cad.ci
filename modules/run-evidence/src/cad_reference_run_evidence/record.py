@@ -58,28 +58,37 @@ def _object(value):
 
 
 def _context(run, repo_id):
-    """PR association must match the attempt's head and owning repository."""
+    """Use GitHub's run-linked PR association for naming, never qualification.
+
+    GitHub updates the associated PR head and base after subsequent pushes.
+    The number is diagnostic; those mutable SHAs are not the event snapshot.
+    """
     if run.get("event") in {"pull_request", "pull_request_target"}:
         head_repo = _object(run.get("head_repository")).get("id")
         candidates = []
         for pr in run.get("pull_requests") or []:
             head, base = _object(pr.get("head")), _object(pr.get("base"))
             if (type(pr.get("number")) is int and pr["number"] > 0
-                    and head.get("sha") == run.get("head_sha")
+                    and head.get("ref") == run.get("head_branch")
                     and _object(base.get("repo")).get("id") == repo_id
                     and type(head_repo) is int
                     and _object(head.get("repo")).get("id") == head_repo):
                 candidates.append(pr)
         if len(candidates) == 1:
             pr = candidates[0]
-            base = pr["base"]
-            return f"pr_{pr['number']}", pr["number"], base.get("ref"), _sha(base.get("sha"))
-        return "pr_unknown", None, None, None
+            base, head = pr["base"], pr["head"]
+            association = {
+                "basis": "current_github_run_pr_association",
+                "number": pr["number"], "head_sha": _sha(head.get("sha")),
+                "base_ref": base.get("ref"), "base_sha": _sha(base.get("sha")),
+                "head_matches_attempt": head.get("sha") == run.get("head_sha"),
+            }
+            return f"pr_{pr['number']}", pr["number"], association
+        return "pr_unknown", None, None
     # TEST is not inferred from arbitrary dispatch inputs or source branch names.
     if run.get("event") in {"push", "workflow_dispatch"} and run.get("head_branch") in _LANES:
-        return run["head_branch"], None, None, None
-    return "other", None, None, None
-
+        return run["head_branch"], None, None
+    return "other", None, None
 
 def normalize(repository, run_id, attempt, run, jobs, *, raw_logs, jobs_complete=True):
     """Produce the first read-only schema-1 archive candidate.
@@ -99,7 +108,7 @@ def normalize(repository, run_id, attempt, run, jobs, *, raw_logs, jobs_complete
     if match is None:
         raise EvidenceError("unsupported workflow path")
     workflow = match[1]
-    context, pr, base, base_sha = _context(run, repo_id)
+    context, pr, association = _context(run, repo_id)
     start = run.get("run_started_at")
     basis = "run_started_at"
     if utc(start) is None:
@@ -137,6 +146,8 @@ def normalize(repository, run_id, attempt, run, jobs, *, raw_logs, jobs_complete
     job_sum = sum(durations) if durations else None
     missing = ["configuration", "plan", "decisions", "producer-results", "task-spans",
                "tested-tree", "workflow-revision"]
+    if run.get("event") in {"pull_request", "pull_request_target"}:
+        missing.append("original-pr-event-base")
     if not jobs_complete:
         missing.append("complete-job-inventory")
     if not raw_logs.get("observed"):
@@ -149,10 +160,10 @@ def normalize(repository, run_id, attempt, run, jobs, *, raw_logs, jobs_complete
         "run_url": f"https://github.com/{repository}/actions/runs/{run_id}/attempts/{attempt}",
         "display_name": name, "workflow": workflow, "workflow_path": run["path"],
         "event": run.get("event"), "head_ref": run.get("head_branch"),
-        "head_sha": run["head_sha"], "base_ref": base, "base_sha": base_sha,
+        "head_sha": run["head_sha"], "base_ref": None, "base_sha": None,
+        "pr_association": association,
         "pr_number": pr, "context": context, "tested_tree": None,
-        "scope": base if pr is not None and base in _LANES else (
-            context if context in _LANES else None),
+        "scope": context if context in _LANES else None,
         "conclusion": run["conclusion"], "completeness": "partial",
         "missing": missing, "collector_revision": None,
         "naming": {"timestamp_basis": basis,

@@ -1,3 +1,5 @@
 # Run evidence pilot — issue #9
 
 The owner approved building the timestamp/duration/context naming design. First implementation slice: read exact completed attempt and its jobs; derive recognizable directory name; record metadata, timing, outcome, missing producer evidence and optional raw ZIP hash/size; write a local candidate with file inventory and human summary. Reuse catalog attempt identity conventions; no new dependencies or test framework. No raw log persistence or write-capable workflow, no product expansion. The independent test repository will verify a known completed run against the exact candidate collector. Full output infrastructure remains unqualified.
+
+Live test run 48565843920 exposed GitHub's mutable PR association: old attempt 48561022293 still refers to PR #4 but its associated head now points to a later commit. Correction: retain diagnostic PR number from the unique run-linked association, match repository/ref, and never use the live association as the original tested head/base. New regression tests cover advanced and ambiguous associations.
