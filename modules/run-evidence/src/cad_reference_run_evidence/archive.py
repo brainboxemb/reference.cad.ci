@@ -228,6 +228,28 @@ class LocalArchive:
         scope = self._scope(manifest)
         return {**entry, "path": f"{scope}/{entry['path']}"} if scope else entry
 
+    def read_record(self, commit, identity, entry):
+        """Read and validate one indexed record at an immutable commit."""
+        scope = _entry_scope(entry["path"], identity)
+        paths = self._git("ls-tree", "-r", "--name-only", commit, "--",
+                          entry["path"]).decode().splitlines()
+        prefix = entry["path"] + "/"
+        names = [path.removeprefix(prefix) for path in paths]
+        allowed = _REQUIRED | _OPTIONAL | {"manifest.json"}
+        if not set(names) <= allowed or not (_REQUIRED | {"manifest.json"}) <= set(names):
+            raise EvidenceError("invalid stored record inventory")
+        with tempfile.TemporaryDirectory(prefix="log-read-") as tmp:
+            folder = Path(tmp) / entry["path"].split("/")[-1]
+            folder.mkdir()
+            for name in names:
+                (folder / name).write_bytes(self._blob(commit, prefix + name, _LIMIT))
+            actual, manifest, flat, contents = load_candidate(folder)
+        if actual != identity or flat["manifest_sha256"] != entry["manifest_sha256"]:
+            raise EvidenceError("stored record identity or digest differs from index")
+        if scope and self._scope(manifest) != scope:
+            raise EvidenceError("stored record workflow differs from archive scope")
+        return manifest, contents
+
     def _legacy_migration(self, parent, index):
         """Move validated flat records without rewriting their contents."""
         payloads, removals = {}, []
@@ -236,21 +258,9 @@ class LocalArchive:
         for key, old in list(index["runs"].items()):
             if _entry_scope(old["path"], key):
                 continue
-            paths = self._git("ls-tree", "-r", "--name-only", parent, "--",
-                              old["path"]).decode().splitlines()
-            prefix = old["path"] + "/"
-            names = [path.removeprefix(prefix) for path in paths]
-            allowed = _REQUIRED | _OPTIONAL | {"manifest.json"}
-            if not set(names) <= allowed or not (_REQUIRED | {"manifest.json"}) <= set(names):
-                raise EvidenceError("invalid legacy archive inventory")
-            with tempfile.TemporaryDirectory(prefix="log-migrate-") as tmp:
-                folder = Path(tmp) / old["path"].split("/")[-1]
-                folder.mkdir()
-                for name in names:
-                    (folder / name).write_bytes(self._blob(parent, prefix + name, _LIMIT))
-                identity, manifest, flat, contents = load_candidate(folder)
-            if identity != key or flat != old:
-                raise EvidenceError("legacy record identity or digest differs from index")
+            manifest, contents = self.read_record(parent, key, old)
+            paths = [f"{old['path']}/{name}" for name in contents]
+            flat = {**old, "path": "runs/" + old["path"].split("/")[-1]}
             if manifest.get("publication_profile") != "github-observed-metadata-only":
                 raise EvidenceError("legacy record is not public metadata")
             entry = self._scoped_entry(manifest, flat)
