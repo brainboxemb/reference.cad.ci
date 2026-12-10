@@ -10,3 +10,7 @@ Owner priority: consolidate executable reference before adding features. Issue #
 6. Complete independent BUILD/DOC/PAGES outputs, verification, actual product adapters, template adoption and migration.
 
 Known gaps: exact-head cleanup and pagination; live merge authorization and dispatch; TEST authorization; complete effective configuration and raw log retention; public producer data leakage; generated-ref protection; Hugo visual acceptance; release publication and automatic snapshot updater. Existing results are bounded candidate evidence, not full lifecycle acceptance.
+
+## Owner priority — 2026-12-10
+
+Initial DEV bootstrap merged and permanent qualification passed (151 tests, run 48581137137). Before MAIN promotion, establish independent test repository `_local_root/` infrastructure with selectable reference branch, default DEV and exact per-run revision. Keep production consumers on published versioned snapshots. Prioritize a consolidated test DEV baseline rather than new functionality.
