@@ -47,3 +47,16 @@ class LocalTests(unittest.TestCase):
             (module / "pyproject.toml").write_text("[project]\n")
             with self.assertRaises(ValueError):
                 local_ci.discover(root)
+
+    def test_reference_checks_use_one_runner(self):
+        import yaml
+        workflow = yaml.load((ROOT / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader)
+        self.assertEqual({"tests"}, set(workflow["jobs"]))
+        job = workflow["jobs"]["tests"]
+        self.assertNotIn("needs", job)
+        self.assertNotIn("strategy", job)
+        self.assertEqual(1, sum("tools/ci.py test-all" in step.get("run", "") for step in job["steps"]))
+
+    def test_module_dependencies_are_deduplicated(self):
+        self.assertEqual(["PyYAML==6.0.2"],
+                         local_ci.dependencies(local_ci.discover(ROOT).values()))
