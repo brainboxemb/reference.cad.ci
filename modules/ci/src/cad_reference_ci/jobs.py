@@ -1,6 +1,6 @@
-"""Resolve immutable Jobs and execute one selected owner task.
+"""Resolve immutable Jobs and execute owner-local tasks.
 
-A Job is a resolved test plan. GitHub schedules the matrix, not this module.
+A Job is a resolved test plan. Prefer one runner for all short tasks.
 Task selection uses the existing project-root model and source unittest runner.
 """
 from __future__ import annotations
@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import subprocess
 from time import perf_counter
+from concurrent.futures import ThreadPoolExecutor
 
 from .roots import ConfigError, _ID, contained, load_roots, mapping, relative
 from .runner import execute_python_tests
@@ -41,7 +42,9 @@ def clean(repo, project):
         raise ConfigError("project or repository configuration is not clean")
 
 
-def resolve(repo, project_id, job_id, requested):
+def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
+    if scheduler not in {"local", "local-parallel", "github-matrix"}:
+        raise ConfigError("unsupported Job scheduler")
     """Resolve explicit task IDs to owner-local Python test selections.
 
     requested is a sequence of {"id", "task", "selected"} objects, provided by
@@ -98,7 +101,7 @@ def resolve(repo, project_id, job_id, requested):
                       "tests": tests.relative_to(repo).as_posix()},
             "configuration": {p.relative_to(repo).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                               for p in (repo / "ci.yml", root / "ci.yml", root / "build.yml", registry_path)},
-            "execution": {"scheduler": "github-matrix", "fail_fast": False}, "tasks": tasks}
+            "execution": {"scheduler": scheduler, "fail_fast": False}, "tasks": tasks}
     return {**data, "plan_sha256": digest(data)}
 
 
@@ -107,7 +110,8 @@ def verify(repo, job):
         raise ConfigError("invalid Job plan")
     try:
         actual = resolve(repo, job["project"], job["id"],
-                         [{k: row[k] for k in ("id", "task", "selected")} for row in job["tasks"]])
+                         [{k: row[k] for k in ("id", "task", "selected")} for row in job["tasks"]],
+                         scheduler=job["execution"]["scheduler"])
     except (KeyError, TypeError) as exc:
         raise ConfigError("invalid Job plan fields") from exc
     if actual != job:
@@ -131,6 +135,12 @@ def write_new(path, value):
 def execute_task(repo, job, task_id, output):
     repo = repo.resolve()
     verify(repo, job)
+    code = _execute_task(repo, job, task_id, output)
+    verify(repo, job)
+    return code
+
+
+def _execute_task(repo, job, task_id, output):
     task = next((t for t in job["tasks"] if t["id"] == task_id), None)
     if task is None:
         raise ConfigError("task not present in Job")
@@ -150,7 +160,6 @@ def execute_task(repo, job, task_id, output):
             except subprocess.CalledProcessError as exc:
                 code = exc.returncode if exc.returncode > 0 else 1
             else:
-                verify(repo, job)
                 status, code = "success", 0
     finally:
         write_new(output, {"schema": 1, "kind": "task-result", "source_sha": job["source_sha"],
@@ -159,6 +168,32 @@ def execute_task(repo, job, task_id, output):
                            "status": status, "exit_code": code,
                            "elapsed_seconds": perf_counter() - start})
     return code
+
+
+def execute_job(repo, job, output):
+    """Run all tasks in one runner, retaining separate receipts without fail-fast.
+
+    Resolve/validate once before and once after the batch. Parallel tasks use
+    local subprocesses, not extra GitHub runners. Skipped tasks start no process.
+    """
+    repo = repo.resolve()
+    verify(repo, job)
+    if job["execution"]["scheduler"] not in {"local", "local-parallel"}:
+        raise ConfigError("local execution requires a local Job plan")
+    if output.exists():
+        raise ConfigError("Job output already exists")
+    output.mkdir(parents=True)
+    start = perf_counter()
+    def run(task):
+        return _execute_task(repo, job, task["id"], output / task["id"] / "task-result.json")
+    if job["execution"]["scheduler"] == "local-parallel":
+        with ThreadPoolExecutor(max_workers=min(4, len(job["tasks"]))) as pool:
+            codes = list(pool.map(run, job["tasks"]))
+    else:
+        codes = [run(task) for task in job["tasks"]]
+    verify(repo, job)
+    return {"conclusion": "failure" if any(codes) else "success",
+            "elapsed_seconds": perf_counter() - start}
 
 
 def main():
@@ -178,7 +213,8 @@ def main():
     args = parser.parse_args()
     if args.command == "plan":
         job = resolve(args.repository, args.project, args.id,
-                      json.loads(args.request.read_text(encoding="utf-8")))
+                      json.loads(args.request.read_text(encoding="utf-8")),
+                      scheduler="github-matrix" if args.github_output else "local")
         write_new(args.output, job)
         if args.github_output:
             with args.github_output.open("a", encoding="utf-8") as stream:

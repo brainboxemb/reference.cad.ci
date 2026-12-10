@@ -101,3 +101,4 @@ class JobTests(unittest.TestCase):
         self.git("commit", "-qm", "Invalid registry")
         with self.assertRaises(ConfigError):
             self.plan()
+
