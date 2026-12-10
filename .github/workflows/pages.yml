@@ -1,54 +1,106 @@
-name: Reference-local Pages fixture
+name: Pages
+run-name: ${{ github.event_name == 'pull_request' && 'Pages Preview' || 'Pages Build' }} — ${{ github.ref_name }}
 
 on:
-  workflow_call:
+  pull_request:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "AGENTS.md"
+      - "docs/**"
+      - "modules/**"
+      - "site/**"
+      - "_local_root/**"
+      - ".github/workflows/pages.yml"
+  push:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "AGENTS.md"
+      - "docs/**"
+      - "modules/**"
+      - "site/**"
+      - "_local_root/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: reference-pages-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  preview:
-    name: Hugo fixture (${{ matrix.scope }})
+  build:
+    name: Build and verify documentation
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - scope: main
-            suffix: ""
-          - scope: test
-            suffix: test/
-          - scope: dev
-            suffix: dev/
-          - scope: exp
-            suffix: exp/
     steps:
-      - name: Check out candidate
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Set up Hugo
-        uses: peaceiris/actions-hugo@v3
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: peaceiris/actions-hugo@v3
         with:
           hugo-version: "0.169.0"
           extended: true
-      - name: Build unpublished fixture
-        env:
-          HUGO_PARAMS_CADSCOPE: ${{ matrix.scope }}
+      - name: Build maintained Markdown sources
         run: >-
-          hugo --source site
-          --destination "${{ github.workspace }}/generated-site"
-          --baseURL "https://brainboxemb.github.io/reference.cad.ci/${{ matrix.suffix }}"
-      - name: Verify generated routes and scope
-        env:
-          CAD_SCOPE: ${{ matrix.scope }}
-          CAD_SITE: generated-site
-        run: python -m unittest discover -s modules/pages/tests -v
-      - name: Retain preview artifact
+          python _local_root/tools/pages.py
+          --output generated-site
+          --mode ${{ github.event_name == 'pull_request' && 'preview' || 'main' }}
+      - name: Retain verified website
         uses: actions/upload-artifact@v7
         with:
-          name: hugo-fixture-${{ matrix.scope }}
+          name: reference-site
           path: generated-site/
+          include-hidden-files: true
           if-no-files-found: error
+      - name: Prepare deployment artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: generated-site/
+
+  publish:
+    name: Publish generated gh-pages branch
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v7
+        with:
+          name: reference-site
+          path: generated-site
+      - name: Publish verified site
+        run: >-
+          python _local_root/tools/publish_pages.py
+          --site generated-site
+          --sha "$GITHUB_SHA"
+
+  deploy:
+    name: Deploy GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy verified site
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,3 @@
+# Independent reference Pages workflow
+
+Owner requested Hugo documentation publication and independent asynchronous builds. Remove the Pages call from local CI. Build real Markdown documentation from the exact checkout, verify routes and local links, retain a file inventory, and publish MAIN only using the existing SCPF-style generated-branch pattern plus GitHub Pages Actions deployment. PR builds remain read-only. Retain four-scope consumer fixture checks in a separate workflow. Repository Pages settings must permit Actions deployment. This change does not implement distributed DOC or multi-scope publication.

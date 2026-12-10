@@ -1,6 +1,6 @@
 # Independent publication lifecycle
 
-Status: candidate revision for issue #9. See [output architecture](outputs.md) for physical paths, manifests and ownership. All MAIN/TEST/DEV/EXP scopes are supported. TEST is a generated review scope, not necessarily a source branch.
+Consumer output design; see the current plan for implementation status. See [output architecture](outputs.md) for physical paths, manifests and ownership. All MAIN/TEST/DEV/EXP scopes are supported. TEST is a generated review scope, not necessarily a source branch.
 
 ## Event paths
 
@@ -39,3 +39,7 @@ A changed project may be rebuilt independently if qualified selection permits it
 ## Open decisions
 
 TEST authorization/retention, exact publication/ref protection setup, raw log long-term retention, compatibility migration from existing build branch layout, cross-scope route/asset assembly, and automatic dispatch policy require live acceptance before deployment. This document supersedes the earlier candidate of a single build branch; reconcile dependent PRs before integration.
+
+## Local reference Pages
+
+Reference-local Pages builds asynchronously on MAIN documentation/style changes, independently of CI Build. PR previews never write. On MAIN, the verified documentation artifact is published to the owned gh-pages tree with a source freshness check and a normal fast-forward push; the same artifact is deployed via GitHub Pages Actions. A newer source revision or competing publisher causes a stale request to fail. The reference currently publishes MAIN only; distributed multi-scope BUILD, DOC and PAGES policies remain separate work.
