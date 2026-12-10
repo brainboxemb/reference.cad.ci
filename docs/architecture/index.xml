@@ -1,0 +1,850 @@
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>CAD CI Reference – System architecture</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/</link><description>Recent content in System architecture on CAD CI Reference</description><generator>Hugo -- gohugo.io</generator><language>en</language><atom:link href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/index.xml" rel="self" type="application/rss+xml"/><item><title>CI system architecture</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/ci/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/ci/</guid><description>
+&lt;p&gt;System design and implementation overview. See the current plan for tested and planned behavior. Base: SCPF and legacy catalog, with CBPF independent output boundaries. System-level responsibilities only; detailed executable architecture belongs to each module.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Owner&lt;/th&gt;
+&lt;th&gt;Responsibility&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;ci.yml&lt;/td&gt;
+&lt;td&gt;Branch, test, runtime and output policy&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;build.yml&lt;/td&gt;
+&lt;td&gt;Explicit work selection; no expanded model inventory&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/modules/ci/architecture/"&gt;modules/ci&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Branch validation, change classification, task planning&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;modules/build&lt;/td&gt;
+&lt;td&gt;Product discovery, execution and build evidence&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;modules/verification&lt;/td&gt;
+&lt;td&gt;Product and infrastructure checks&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;modules/documentation&lt;/td&gt;
+&lt;td&gt;Controlled source/evidence projection for human and agent consumers&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;modules/pages&lt;/td&gt;
+&lt;td&gt;Hugo rendering, verification and site publication&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;modules/run-evidence&lt;/td&gt;
+&lt;td&gt;Common run record, capture, collection and archive; &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/modules/run-evidence/architecture/"&gt;pilot module architecture&lt;/a&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/modules/merge-policy/architecture/"&gt;modules/merge-policy&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Authorized integration and strategy&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/modules/branch-cleanup/architecture/"&gt;modules/branch-cleanup&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Safe cleanup&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/modules/release/architecture/"&gt;modules/release&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Versioned snapshot and release&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;site/&lt;/td&gt;
+&lt;td&gt;Hugo configuration, style, layouts&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;.github/workflows/&lt;/td&gt;
+&lt;td&gt;Thin orchestration calling tested entrypoints&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;div role="img" aria-label="Diagram"&gt;
+&lt;pre class="mermaid hx:mt-6"&gt;
+flowchart TD
+PR[Pull request] --&amp;gt; C[Validate branch and resolve plan]
+C --&amp;gt; Q[Independent selected checks]
+Q --&amp;gt; E[Test Results]
+E --&amp;gt; M[Authorized integration]
+M --&amp;gt; P[CI Build or verified reuse]
+P --&amp;gt; B[BUILD]
+S[Controlled documentation source] --&amp;gt; D[DOC]
+B --&amp;gt; D
+D --&amp;gt; H[PAGES]
+C -.-&amp;gt; L[LOG]
+Q -.-&amp;gt; L
+M -.-&amp;gt; L
+B -.-&amp;gt; L
+D -.-&amp;gt; L
+H -.-&amp;gt; L
+&lt;/pre&gt;
+&lt;/div&gt;&lt;p&gt;The diagram is a data-dependency view, not a single serial workflow. &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/outputs/"&gt;Output architecture&lt;/a&gt; defines independent outputs, &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/configuration/"&gt;configuration&lt;/a&gt; defines resolution, &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/publication/"&gt;publication&lt;/a&gt; defines event paths and failure boundaries, &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/run-evidence/"&gt;run evidence&lt;/a&gt; defines diagnostic records. Merge and cleanup are separately triggered processes.&lt;/p&gt;
+&lt;p&gt;Draft and Ready use independent parallel checks; continue collecting evidence after failures without weakening the aggregate. Ready requires all selected mandatory checks on the exact candidate. PR Checks are read-only; a separate trusted operation may publish TEST. Docs-only changes do not invoke unrelated product checks. PR site validation does not deploy. Permanent output is tested against exact source or reuses only explicitly allowed exact tree/run/dependency/selection evidence. Prefer pinned dependencies and least privilege; no secrets in PR jobs. No multiline shell programs in workflows. Measure elapsed and job time, invocations and selection; target PR &amp;lt;=120 s for agreed workloads without dropping checks.&lt;/p&gt;
+&lt;p&gt;Use existing selection/discovery and batch execution, not a new framework. Library, catalog and Rust tool may have distinct product tasks. Use isolated multi-root acceptance fixtures to demonstrate equal lifecycle. See &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/merge-policy/"&gt;merge&lt;/a&gt; and &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/verification/audit/"&gt;audit&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="integrated-executable-candidate"&gt;Integrated executable candidate&lt;span class="hx:absolute hx:-mt-20" id="integrated-executable-candidate"&gt;&lt;/span&gt;
+&lt;a href="#integrated-executable-candidate" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;The central CI workflow discovers Python modules from module-local ci.yml files, then runs their existing tests independently. Its required reusable Pages workflow builds and verifies the four Hugo scope fixtures; no deployment. The isolated policy/release/log CI workflows are superseded by this single orchestration. Product execution, full BUILD/DOC/PAGES/LOG publication, merge/cleanup activation and immutable release are not accepted yet. See &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/multi-root/"&gt;multi-root planning&lt;/a&gt; and &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/distribution/"&gt;distribution&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;The reference&amp;rsquo;s own CI is now implemented in &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/local-development/"&gt;_local_root&lt;/a&gt;. It discovers and tests source packages directly, without using the distributed CI planner. Consumer workflow sources reside in &lt;code&gt;workflows/&lt;/code&gt;; the independent test repository tests their installed copies. The reference&amp;rsquo;s local Hugo check remains read-only. No consumer merge workflow is active in the reference repository.&lt;/p&gt;
+&lt;p&gt;Reference-local CI runs PR Checks for PRs targeting main, main pushes and manual dispatch. The distributed workflow source in &lt;code&gt;workflows/ci.yml&lt;/code&gt; retains its main/dev/exp trigger set for integrated consumer trials. Keep these profiles distinct.&lt;/p&gt;
+&lt;p&gt;The stable workflow identifier remains &lt;code&gt;CI&lt;/code&gt;; GitHub displays &lt;code&gt;PR Checks&lt;/code&gt; or &lt;code&gt;CI Build&lt;/code&gt; for each run. Unit Tests and Integration Tests identify the activities. Test Plan, Test Results and Test Report identify records.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/ci.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Configuration and execution decisions</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/configuration/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/configuration/</guid><description>
+&lt;p&gt;Status: candidate. Root ci.yml owns durable repository policy. Local build.yml owns explicit work selection; a project-local ci.yml owns product configuration, never repository branch/publication policy. Module ci.yml owns discovery metadata. Existing single-root configurations remain valid. See &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/outputs/"&gt;output architecture&lt;/a&gt; and &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/run-evidence/"&gt;run evidence&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="configuration-layers"&gt;Configuration layers&lt;span class="hx:absolute hx:-mt-20" id="configuration-layers"&gt;&lt;/span&gt;
+&lt;a href="#configuration-layers" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Layer&lt;/th&gt;
+&lt;th&gt;Authority&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Repository ci.yml&lt;/td&gt;
+&lt;td&gt;Source branches, generated output policy, project roots, required qualification, pinned dependencies, logging policy&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Project ci.yml&lt;/td&gt;
+&lt;td&gt;Product profile, paths and product-specific dependencies/runtime within permitted repository policy&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Module/model ci.yml&lt;/td&gt;
+&lt;td&gt;Item ID, ownership, watch paths and supported tasks&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;build.yml&lt;/td&gt;
+&lt;td&gt;Explicit focused selection for permitted temporary feedback; no expanded inventory or policy override&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;GitHub event / authorized input&lt;/td&gt;
+&lt;td&gt;Exact source, trigger, branch roles, requested mode and authorized scope&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Resolved plan&lt;/td&gt;
+&lt;td&gt;Derived immutable record, not another editable configuration&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Resolve one exact source revision; validate schema and paths; determine branch/event eligibility; discover owners; apply authorized selection and dependency expansion; bind required checks and output intent. Record requested and effective values, their source and reason for every override or rejection. Unknown or invalid settings fail closed. Missing selection history falls back to full where required; missing runtime identity cannot be guessed.&lt;/p&gt;
+&lt;div role="img" aria-label="Diagram"&gt;
+&lt;pre class="mermaid hx:mt-6"&gt;
+flowchart TD
+A[Exact source and event] --&amp;gt; B[Validate repository policy]
+B --&amp;gt; C[Discover project and item owners]
+C --&amp;gt; D{Authorized mode}
+D --&amp;gt;|Focused draft| F[Apply valid requested selection]
+D --&amp;gt;|Ready or required full| G[Complete required checks]
+D --&amp;gt;|Docs only| H[Documentation checks only]
+F --&amp;gt; I[Resolve prerequisites and outputs]
+G --&amp;gt; I
+H --&amp;gt; I
+I --&amp;gt; J[Record effective config and plan]
+J --&amp;gt; K[Schedule independent work]
+&lt;/pre&gt;
+&lt;/div&gt;&lt;p&gt;Draft work may be focused; Ready/permanent acceptance cannot be weakened by build.yml. Docs-only classification is based on actual affected paths and existing approved policy; unknown executable impact must not be classified as docs only. Actual selection reasons are written by CI, not reconstructed by a report.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="candidate-compact-configuration"&gt;Candidate compact configuration&lt;span class="hx:absolute hx:-mt-20" id="candidate-compact-configuration"&gt;&lt;/span&gt;
+&lt;a href="#candidate-compact-configuration" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Illustration only; not an implemented schema or a replacement for existing product settings.&lt;/p&gt;
+&lt;div class="hextra-code-block hx:relative hx:mt-6 hx:first:mt-0 hx:group/code"&gt;
+&lt;div&gt;&lt;div class="highlight"&gt;&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-yaml" data-lang="yaml"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nt"&gt;schema&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="m"&gt;1&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nt"&gt;branches&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;stable&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;main&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;development&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;dev&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;experimental&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;exp&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nt"&gt;generated&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;build_prefix&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;build&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;doc_prefix&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;doc&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;pages_branch&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;gh-pages&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;log_branch&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;log&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nt"&gt;roots&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;modules&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;modules&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;output&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;build&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;projects&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;lib&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;lib&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;cad&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;cad&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;tool&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;tool&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nt"&gt;logging&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;raw_retention_days&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="m"&gt;90&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class="hextra-code-copy-btn-container hx:transition hx:group-hover/code:opacity-100 hx:flex hx:gap-1 hx:absolute hx:m-[11px] hx:right-0 hx:top-0"&gt;
+&lt;button
+class="hextra-code-copy-btn hx:group/copybtn hx:cursor-pointer hx:transition-all hx:active:opacity-50 hx:bg-primary-700/5 hx:border hx:border-black/5 hx:text-gray-600 hx:hover:text-gray-900 hx:rounded-md hx:p-1.5 hx:dark:bg-primary-300/10 hx:dark:border-white/10 hx:dark:text-gray-400 hx:dark:hover:text-gray-50"
+title="Copy code"
+aria-label="Copy code"
+data-copied-label="Copied!"
+&gt;
+&lt;div class="hextra-copy-icon hx:group-[.copied]/copybtn:hidden hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;div class="hextra-success-icon hx:hidden hx:group-[.copied]/copybtn:block hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;/button&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;The existing roots.output is the local BUILD root; DOC, PAGES and LOG have distinct default staging roots. Whether non-default paths need configuration is an acceptance question, not a reason to expand ci.yml. Scope names derive from policy, not from four manually enumerated workflow matrices. Retention values are limited by GitHub settings and security requirements. Existing generated.build_branch consumers need an explicit migration or compatibility adapter; do not accept ambiguous simultaneous settings.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="auditability"&gt;Auditability&lt;span class="hx:absolute hx:-mt-20" id="auditability"&gt;&lt;/span&gt;
+&lt;a href="#auditability" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Record configuration file paths and digests, normalized effective config (allowlisted), source revision, exact reference and dependency versions, discovered inventory and selection reasons. Do not retain duplicate copies of source configuration when the exact immutable source is directly retrievable. Plan and actual results are separate; an expected job is not evidence that it ran.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/configuration.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Hugo website and style</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/website/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/website/</guid><description>
+&lt;p&gt;Use existing Hugo + Hextra, not a new frontend. &lt;a href="https://github.com/brainboxemb/meta.cad.solidcraft/blob/main/docs/hugo-pages-styling.md" target="_blank" rel="noopener"&gt;CAD style authority&lt;/a&gt; defines palette, typography and visual verification. &lt;a href="https://github.com/brainboxemb/template.cad.library/tree/main/site" target="_blank" rel="noopener"&gt;Library template&lt;/a&gt; and &lt;a href="https://github.com/brainboxemb/2026-011-02.cad.solidcraft/tree/main/site" target="_blank" rel="noopener"&gt;catalog&lt;/a&gt; are implementation inputs.&lt;/p&gt;
+&lt;p&gt;Light mode: white opaque header/panels, #f6f8fb canvas, #182235 text, #195eb8 accent, #dbe3ef border. Segoe UI/system fonts; readable dark mode. Header/content alignment, red development warning, experimental status, information block, revision/status, tables, code, mobile navigation and accessible focus. Keep product-specific API, model and download views specialized. Pin versions; verify links, base routes, light/dark desktop/mobile render screenshots, not just Hugo exit status. Reference site demonstrates the components with fixture content. Sharing mechanism pending measured comparison; no mandatory live theme service.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="reference-documentation-website"&gt;Reference documentation website&lt;span class="hx:absolute hx:-mt-20" id="reference-documentation-website"&gt;&lt;/span&gt;
+&lt;a href="#reference-documentation-website" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;The reference has a standalone Pages workflow, triggered by relevant source changes and manual dispatch, not called from CI. It projects tracked documentation from the exact checkout into a temporary Hugo site, with a reading guide, section navigation, internal routes and links to immutable source revisions. It checks generated routes and local links, then records source SHA and file hashes. PR runs produce preview artifacts only. MAIN runs publish a verified single-scope site to &lt;code&gt;gh-pages&lt;/code&gt; and deploy the same build artifact using GitHub Pages Actions. The GitHub Pages source must be configured to GitHub Actions by a repository administrator. CI Build, Pages and Pages Fixtures are independent; only deployment depends on its own verified Pages build. The generic multi-scope consumer publication system is not changed by this local implementation.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/website.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Implementation ownership and distribution</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/distribution/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/distribution/</guid><description>
+&lt;p&gt;Direction agreed with the owner: develop and test the actual reusable software inside this reference repository. Publish a versioned immutable reference snapshot and copy only from that snapshot, not directly from an active source branch.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="ownership"&gt;Ownership&lt;span class="hx:absolute hx:-mt-20" id="ownership"&gt;&lt;/span&gt;
+&lt;a href="#ownership" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;Reference: implementation source, module-local documentation, unit tests, common workflows, configuration examples, Hugo styles/layouts and release evidence.&lt;/li&gt;
+&lt;li&gt;Independent test repository: executable acceptance scenarios against an exact reference revision and the distributable snapshot, including live GitHub lifecycle and publication behavior.&lt;/li&gt;
+&lt;li&gt;Templates: acceptance of reusable infrastructure in each applicable repository profile before product adoption.&lt;/li&gt;
+&lt;li&gt;Consumers: their own tested copy, product-specific configuration, product tasks, generated evidence and release decisions.&lt;/li&gt;
+&lt;li&gt;Meta repositories: shared engineering and documentation guidance.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 data-hextra-search-id="versioned-snapshot"&gt;Versioned snapshot&lt;span class="hx:absolute hx:-mt-20" id="versioned-snapshot"&gt;&lt;/span&gt;
+&lt;a href="#versioned-snapshot" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;A reference release is an immutable distribution snapshot with a single reference version. Proposed release naming: semantic version and Git tag, for example v1.0.0. This is an example, not an accepted release.&lt;/p&gt;
+&lt;div role="img" aria-label="Diagram"&gt;
+&lt;pre class="mermaid hx:mt-6"&gt;
+flowchart TD
+A[Reference development] --&amp;gt; B[Tested source candidate]
+B --&amp;gt; C[Assemble versioned snapshot]
+C --&amp;gt; D[Test exact snapshot bytes]
+D --&amp;gt;|Independent acceptance passes| E[Publish immutable reference release]
+E --&amp;gt; F[Copy selected files to templates]
+F --&amp;gt; G[Template Integration Tests]
+G --&amp;gt; H[Copy to product consumer]
+H --&amp;gt; I[Consumer Integration Tests]
+&lt;/pre&gt;
+&lt;/div&gt;&lt;p&gt;All distributable text files that safely support comments carry the same reference version in a format-appropriate provenance header, for example:&lt;/p&gt;
+&lt;div class="hextra-code-block hx:relative hx:mt-6 hx:first:mt-0 hx:group/code"&gt;
+&lt;div&gt;&lt;div class="highlight"&gt;&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-python" data-lang="python"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="c1"&gt;# Reference: brainboxemb/reference.cad.ci&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="c1"&gt;# Reference-Version: 1.0.0&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class="hextra-code-copy-btn-container hx:transition hx:group-hover/code:opacity-100 hx:flex hx:gap-1 hx:absolute hx:m-[11px] hx:right-0 hx:top-0"&gt;
+&lt;button
+class="hextra-code-copy-btn hx:group/copybtn hx:cursor-pointer hx:transition-all hx:active:opacity-50 hx:bg-primary-700/5 hx:border hx:border-black/5 hx:text-gray-600 hx:hover:text-gray-900 hx:rounded-md hx:p-1.5 hx:dark:bg-primary-300/10 hx:dark:border-white/10 hx:dark:text-gray-400 hx:dark:hover:text-gray-50"
+title="Copy code"
+aria-label="Copy code"
+data-copied-label="Copied!"
+&gt;
+&lt;div class="hextra-copy-icon hx:group-[.copied]/copybtn:hidden hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;div class="hextra-success-icon hx:hidden hx:group-[.copied]/copybtn:block hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;/button&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;YAML and TOML use comments; Markdown and HTML use HTML comments; CSS uses block comments. Preserve required shebangs, encoding declarations, front matter and syntax-specific placement. Do not insert comments into strict JSON, binary assets or formats that cannot represent them safely. Such files have explicit version and path entries in the snapshot manifest; never change their format to add a marker.&lt;/p&gt;
+&lt;p&gt;The snapshot includes a machine-readable manifest recording its reference version, tested source commit, relative paths and SHA-256 hashes of the final distributed bytes, including any inserted version headers. The manifest does not hash itself recursively. The tag and release evidence bind the manifest to the accepted snapshot. Test the exact stamped files before release; do not modify an accepted snapshot or reuse its version for different bytes. A new accepted release gets a new version. Version headers establish origin, not local integrity: compare hashes to detect local edits. No per-file version counter is required.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="snapshot-update-action"&gt;Snapshot update action&lt;span class="hx:absolute hx:-mt-20" id="snapshot-update-action"&gt;&lt;/span&gt;
+&lt;a href="#snapshot-update-action" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;The independent test repository owns a manually dispatched GitHub Action named Update reference snapshot (see &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/issues/1" target="_blank" rel="noopener"&gt;test issue #1&lt;/a&gt;). Input: explicit published reference version, never a moving source branch. Download the matching release archive and manifest, verify version and all distributed hashes, copy only the selected reference-owned paths and record the version. Preserve independent tests, local configuration and the updater itself. Repeating an identical update must be a no-op; invalid or corrupt snapshots fail before writes.&lt;/p&gt;
+&lt;p&gt;The action prepares one update commit/PR; acceptance runs against the locally copied files. Integration remains subject to the merge policy. Account for GitHub token permissions and event-trigger semantics so required tests cannot be skipped. Keep workflows thin and reuse the copy/verification operation rather than introducing a synchronization service. The test repository exercises pre-release candidates separately from published snapshot updates; the first published snapshot must already have independent acceptance evidence.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="consumer-adoption"&gt;Consumer adoption&lt;span class="hx:absolute hx:-mt-20" id="consumer-adoption"&gt;&lt;/span&gt;
+&lt;a href="#consumer-adoption" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Copy the applicable tested source files, including their module tests and documentation, from the published snapshot. The consumer must execute its local CI without fetching the current reference branch, a live service, submodule or separately installed reference tool. Keep product-specific configuration and source outside the copied implementation boundary. Preserve reference headers; record snapshot version, copied file set and any approved local adaptations. An audit can group files by reference version and compare the bytes with the matching snapshot. A local adaptation does not become an official reference release.&lt;/p&gt;
+&lt;p&gt;Do not copy an untested draft into production. First test the reference and exact snapshot, prove independent acceptance, publish the snapshot, update the matching template, then adopt via a consumer PR and test the exact consumer revision. Changes to shared implementation go back to the reference, then through the same acceptance path. Audits identify drift; no automated overwrite of local consumer changes.&lt;/p&gt;
+&lt;p&gt;Avoid a new package manager, synchronization service or mandatory runtime dependency. A GitHub release containing the distribution archive and manifest is the proposed simple delivery mechanism; exact packaging implementation and selection rules remain to be tested.&lt;/p&gt;
+&lt;p&gt;The initial integrated candidate defines an explicit &lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/distribution/selection.json" target="_blank" rel="noopener"&gt;distribution selection&lt;/a&gt; of module source/tests/docs, common workflow templates, site fixture and root configuration example. The root ci.yml is a reference example, not authorization to overwrite consumer policy. The independent consumer assembles and installs the candidate into an isolated directory; mutating workflow activation and official version publication remain separate gates.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="independent-reference-root"&gt;Independent reference root&lt;span class="hx:absolute hx:-mt-20" id="independent-reference-root"&gt;&lt;/span&gt;
+&lt;a href="#independent-reference-root" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;The owner selected &lt;code&gt;_local_root/&lt;/code&gt; for the reference&amp;rsquo;s own configuration, tools and tests. The active &lt;code&gt;.github/workflows/&lt;/code&gt; files are reference-local orchestration, not distributed. Consumer workflows are maintained in &lt;code&gt;workflows/&lt;/code&gt;. The explicit selection is a destination-to-source JSON map: the snapshot stores consumer paths, with &lt;code&gt;workflows/*.yml&lt;/code&gt; relocated to &lt;code&gt;.github/workflows/*.yml&lt;/code&gt;. Reference-local source files and &lt;code&gt;_local_root/&lt;/code&gt; targets are rejected by the assembler. Legacy identity-path selections remain supported for regular files. The snapshot manifest continues to describe consumer bytes and paths; the exact source SHA binds the selection. The reference runs its tests without consuming its own snapshot.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="branch-based-reference-acceptance"&gt;Branch-based reference acceptance&lt;span class="hx:absolute hx:-mt-20" id="branch-based-reference-acceptance"&gt;&lt;/span&gt;
+&lt;a href="#branch-based-reference-acceptance" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;The independent test repository may test any explicitly selected branch of this reference repository. MAIN is the default reference target; resolve the selected branch once to its exact commit SHA at the start of each acceptance run, then use that SHA for every dependent job. Record both requested branch and resolved revision. Branch acceptance uses candidate source or an unpublished snapshot assembled from that exact source, never a moving reference within one run. The test repository owns its independent &lt;code&gt;_local_root/&lt;/code&gt; runner and configuration; consumer lifecycle trials are isolated from that control infrastructure. Product/template consumers remain on explicit published versioned snapshots. Branch acceptance is not a release or authority to mutate product repositories.&lt;/p&gt;
+&lt;p&gt;Both reference repositories use issue-to-main development; dev/exp are optional test refs. Test an issue branch explicitly before integrating it; main is the default for subsequent acceptance runs. The distributed consumer ci.yml remains an integrated-profile example, not reference-local source policy.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/distribution.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Independent publication lifecycle</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/publication/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/publication/</guid><description>
+&lt;p&gt;Consumer output design; see the current plan for implementation status. See &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/outputs/"&gt;output architecture&lt;/a&gt; for physical paths, manifests and ownership. All MAIN/TEST/DEV/EXP scopes are supported. TEST is a generated review scope, not necessarily a source branch.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="event-paths"&gt;Event paths&lt;span class="hx:absolute hx:-mt-20" id="event-paths"&gt;&lt;/span&gt;
+&lt;a href="#event-paths" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Event&lt;/th&gt;
+&lt;th&gt;BUILD&lt;/th&gt;
+&lt;th&gt;DOC&lt;/th&gt;
+&lt;th&gt;PAGES&lt;/th&gt;
+&lt;th&gt;LOG&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Draft PR&lt;/td&gt;
+&lt;td&gt;Focused or required checks, artifact only&lt;/td&gt;
+&lt;td&gt;Optional read-only verification&lt;/td&gt;
+&lt;td&gt;Read-only preview if selected&lt;/td&gt;
+&lt;td&gt;Record attempt&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Ready PR&lt;/td&gt;
+&lt;td&gt;Required exact candidate qualification, artifact only&lt;/td&gt;
+&lt;td&gt;Read-only as applicable&lt;/td&gt;
+&lt;td&gt;Read-only as applicable&lt;/td&gt;
+&lt;td&gt;Record attempt&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Permanent product change&lt;/td&gt;
+&lt;td&gt;Qualify or prove allowed reuse; publish matching BUILD&lt;/td&gt;
+&lt;td&gt;Refresh from explicit inputs&lt;/td&gt;
+&lt;td&gt;Refresh matching scope independently&lt;/td&gt;
+&lt;td&gt;Record each attempt&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Permanent docs-only change&lt;/td&gt;
+&lt;td&gt;Preserve accepted BUILD&lt;/td&gt;
+&lt;td&gt;Refresh controlled source projection&lt;/td&gt;
+&lt;td&gt;Render matching DOC&lt;/td&gt;
+&lt;td&gt;Record each attempt&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Style-only change&lt;/td&gt;
+&lt;td&gt;No product build&lt;/td&gt;
+&lt;td&gt;Reuse unchanged DOC if compatible&lt;/td&gt;
+&lt;td&gt;Render and verify&lt;/td&gt;
+&lt;td&gt;Record attempt&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Authorized TEST review&lt;/td&gt;
+&lt;td&gt;Promote exact successful candidate artifact&lt;/td&gt;
+&lt;td&gt;Project matching review source/evidence&lt;/td&gt;
+&lt;td&gt;Render review scope&lt;/td&gt;
+&lt;td&gt;Record attempts&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Failed/cancelled/stale run&lt;/td&gt;
+&lt;td&gt;No accepted replacement&lt;/td&gt;
+&lt;td&gt;No failed replacement&lt;/td&gt;
+&lt;td&gt;No failed replacement&lt;/td&gt;
+&lt;td&gt;Retain final outcome and available records&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;These are separate operations, not a forced chain. The owner-approved policy decides when dispatch is automatic versus explicit. PR code never writes accepted refs. Trusted publication uses reviewed stable entrypoints and validated immutable inputs; a compatible renderer may be selected explicitly, never silently.&lt;/p&gt;
+&lt;div role="img" aria-label="Diagram"&gt;
+&lt;pre class="mermaid hx:mt-6"&gt;
+flowchart TD
+A[Authorized output request] --&amp;gt; I[Resolve exact inputs and expected target ref]
+I --&amp;gt; V{Validate scope, identity and required evidence}
+V --&amp;gt;|Reject| F[Log rejection; preserve accepted ref]
+V --&amp;gt;|Accept| S[Stage only requested output]
+S --&amp;gt; T{Verify staged files and manifest}
+T --&amp;gt;|Fail| F
+T --&amp;gt;|Pass| C{Target and required source refs still match?}
+C --&amp;gt;|No| R[Reject stale request or bounded safe retry]
+C --&amp;gt;|Yes| P[Compare-and-swap generated ref]
+P --&amp;gt; E[Record publication receipt]
+&lt;/pre&gt;
+&lt;/div&gt;&lt;p&gt;No scope is substituted if absent. Concurrent writes to separate build/doc scope refs are independent. Shared gh-pages updates preserve unrelated routes and assets; validate against the observed target and retry only by rebuilding the merge of scope trees, not by rerunning CAD. LOG append does not require accepted product output and follows its own concurrency policy.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="stale-and-partial-data"&gt;Stale and partial data&lt;span class="hx:absolute hx:-mt-20" id="stale-and-partial-data"&gt;&lt;/span&gt;
+&lt;a href="#stale-and-partial-data" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;A changed project may be rebuilt independently if qualified selection permits it. Preserve unaffected projects with their original evidence identities; scope manifest must not falsely attribute them to the new source. DOC may display latest controlled text with old build evidence marked stale, or no build with explicit unavailable state. Pages must preserve these distinctions. Failure in DOC or Pages must not invalidate an already accepted BUILD. Accepted historical snapshots remain immutable. A failed rerun never deletes earlier accepted data.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="open-decisions"&gt;Open decisions&lt;span class="hx:absolute hx:-mt-20" id="open-decisions"&gt;&lt;/span&gt;
+&lt;a href="#open-decisions" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;TEST authorization/retention, exact publication/ref protection setup, raw log long-term retention, compatibility migration from existing build branch layout, cross-scope route/asset assembly, and automatic dispatch policy require live acceptance before deployment. This document supersedes the earlier candidate of a single build branch; reconcile dependent PRs before integration.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="local-reference-pages"&gt;Local reference Pages&lt;span class="hx:absolute hx:-mt-20" id="local-reference-pages"&gt;&lt;/span&gt;
+&lt;a href="#local-reference-pages" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Reference-local Pages builds asynchronously on MAIN documentation/style changes, independently of CI Build. PR previews never write. On MAIN, the verified documentation artifact is published to the owned gh-pages tree with a source freshness check and a normal fast-forward push; the same artifact is deployed via GitHub Pages Actions. A newer source revision or competing publisher causes a stale request to fail. The reference currently publishes MAIN only; distributed multi-scope BUILD, DOC and PAGES policies remain separate work.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/publication.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Merge policy and cleanup</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/merge-policy/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/merge-policy/</guid><description>
+&lt;h2 data-hextra-search-id="reference-local-development"&gt;Reference-local development&lt;span class="hx:absolute hx:-mt-20" id="reference-local-development"&gt;&lt;/span&gt;
+&lt;a href="#reference-local-development" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;The owner selected the lightweight MAIN-based model for &lt;code&gt;reference.cad.ci&lt;/code&gt; and &lt;code&gt;reference.cad.ci.test&lt;/code&gt; on 2026-12-10. Issue branches target main directly; require successful PR Checks for the exact candidate and explicit owner-authorized squash merge through the GitHub PR gate. No direct source pushes or automatic merge fallback. Existing dev/exp refs are retained for controlled tests. Until reference-local merge automation is tested, the ordinary owner-approved GitHub PR integration is the intended process, not the distributed &lt;code&gt;/merge&lt;/code&gt; mechanism.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="distributed-consumer-policy"&gt;Distributed consumer policy&lt;span class="hx:absolute hx:-mt-20" id="distributed-consumer-policy"&gt;&lt;/span&gt;
+&lt;a href="#distributed-consumer-policy" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Candidate baseline from SCPF. This section applies to distributed integrated consumers and isolated lifecycle fixtures, not to the reference&amp;rsquo;s local development process.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Source → target&lt;/th&gt;
+&lt;th&gt;Strategy&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;issue/fix/feature/docs/chore/* → dev or exp&lt;/td&gt;
+&lt;td&gt;Squash&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;dev → main&lt;/td&gt;
+&lt;td&gt;Explicit promotion, merge commit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;dev → exp&lt;/td&gt;
+&lt;td&gt;Synchronization, merge commit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;exp → dev&lt;/td&gt;
+&lt;td&gt;Reviewed integration, merge commit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;main → dev&lt;/td&gt;
+&lt;td&gt;Stable synchronization, merge commit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;release/* → main&lt;/td&gt;
+&lt;td&gt;Squash, restricted release metadata&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;docs/* → main&lt;/td&gt;
+&lt;td&gt;Squash, narrow approved governance exception&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;exp → main&lt;/td&gt;
+&lt;td&gt;Forbidden&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Unknown, generated or fork source&lt;/td&gt;
+&lt;td&gt;Reject unless explicitly approved&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Owner-authorized /merge checks actor, PR state, branch pair, exact head and required green evidence. No direct API merge or auto-merge fallback. /merge-resolved is restricted to conflicted permanent branch PRs with separate reviewed exact-tree evidence; test before enabling. No shared branch rebase or force push.&lt;/p&gt;
+&lt;p&gt;Cleanup after merge and authorized /cleanup-branches sweep. Verify exact head identity, merged PR evidence and absence of open work/newer unmerged commits. Squash requires PR evidence, not ancestry alone. Protect main, dev, exp, build and build/&lt;em&gt;, doc and doc/&lt;/em&gt;, gh-pages, log and log/*, snapshots and declared permanent refs. Never delete fork or unknown branches. Idempotent sweep; report failures and skipped refs. Check GitHub token-trigger semantics. Generated TEST retention is separate.&lt;/p&gt;
+&lt;p&gt;Source: &lt;a href="https://github.com/brainboxemb/lib.py.solidcraft.forge/tree/92a32a8d08ae7dd50579a19f72edfaf21c3ce5f9/modules/merge-policy" target="_blank" rel="noopener"&gt;SCPF policy&lt;/a&gt; and &lt;a href="https://github.com/brainboxemb/lib.py.solidcraft.forge/tree/92a32a8d08ae7dd50579a19f72edfaf21c3ce5f9/modules/branch-cleanup" target="_blank" rel="noopener"&gt;cleanup&lt;/a&gt;. Inspect cleanup for exact-head and pagination gaps before activating.&lt;/p&gt;
+&lt;p&gt;Integrated candidate tightens the central CI conclusion to success only and rejects fork normal merges. Live merge activation is still disabled: exact cleanup, dispatch and authorization acceptance are open.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/merge-policy.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Multiple product roots</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/multi-root/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/multi-root/</guid><description>
+&lt;p&gt;Owner requirement: one test repository must contain several project types, not separate copies of CI. Support a library, CAD catalog and tool in the same repository with one shared CI lifecycle. Preserve the existing single-project repository convention.&lt;/p&gt;
+&lt;div class="hextra-code-block hx:relative hx:mt-6 hx:first:mt-0 hx:group/code"&gt;
+&lt;div&gt;&lt;div class="highlight"&gt;&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;ci.yml
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;modules/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;.github/workflows/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;lib/ci.yml
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;lib/build.yml
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;lib/src/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;cad/ci.yml
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;cad/build.yml
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;cad/models/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;tool/ci.yml
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;tool/build.yml
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;tool/src/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;site/&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class="hextra-code-copy-btn-container hx:transition hx:group-hover/code:opacity-100 hx:flex hx:gap-1 hx:absolute hx:m-[11px] hx:right-0 hx:top-0"&gt;
+&lt;button
+class="hextra-code-copy-btn hx:group/copybtn hx:cursor-pointer hx:transition-all hx:active:opacity-50 hx:bg-primary-700/5 hx:border hx:border-black/5 hx:text-gray-600 hx:hover:text-gray-900 hx:rounded-md hx:p-1.5 hx:dark:bg-primary-300/10 hx:dark:border-white/10 hx:dark:text-gray-400 hx:dark:hover:text-gray-50"
+title="Copy code"
+aria-label="Copy code"
+data-copied-label="Copied!"
+&gt;
+&lt;div class="hextra-copy-icon hx:group-[.copied]/copybtn:hidden hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;div class="hextra-success-icon hx:hidden hx:group-[.copied]/copybtn:block hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;/button&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;The proposed optional roots.projects mapping in the central ci.yml identifies product roots by stable ID; branch and publication configuration remain central. Each local ci.yml owns its product profile and paths relative to that root. Each local build.yml selects tasks, not expanded inventories. Existing SCPF/catalog tooling must be adapted to receive the project root and shared repository context. Do not copy separate CI engines into the roots.&lt;/p&gt;
+&lt;div class="hextra-code-block hx:relative hx:mt-6 hx:first:mt-0 hx:group/code"&gt;
+&lt;div&gt;&lt;div class="highlight"&gt;&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-yaml" data-lang="yaml"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nt"&gt;roots&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;modules&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;modules&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;output&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;build&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;projects&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;lib&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;lib&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;cad&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;cad&lt;/span&gt;&lt;span class="w"&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="nt"&gt;tool&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt;&lt;span class="w"&gt; &lt;/span&gt;&lt;span class="l"&gt;tool&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class="hextra-code-copy-btn-container hx:transition hx:group-hover/code:opacity-100 hx:flex hx:gap-1 hx:absolute hx:m-[11px] hx:right-0 hx:top-0"&gt;
+&lt;button
+class="hextra-code-copy-btn hx:group/copybtn hx:cursor-pointer hx:transition-all hx:active:opacity-50 hx:bg-primary-700/5 hx:border hx:border-black/5 hx:text-gray-600 hx:hover:text-gray-900 hx:rounded-md hx:p-1.5 hx:dark:bg-primary-300/10 hx:dark:border-white/10 hx:dark:text-gray-400 hx:dark:hover:text-gray-50"
+title="Copy code"
+aria-label="Copy code"
+data-copied-label="Copied!"
+&gt;
+&lt;div class="hextra-copy-icon hx:group-[.copied]/copybtn:hidden hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;div class="hextra-success-icon hx:hidden hx:group-[.copied]/copybtn:block hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;/button&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;A root-local change selects its project; shared configuration, infrastructure or unknown path changes select all. Full permanent qualification selects all unless an explicitly qualified reuse rule applies. Isolate durable output under build/&lt;!-- raw HTML omitted --&gt;/&lt;!-- raw HTML omitted --&gt;/; single-root repositories retain build/&lt;!-- raw HTML omitted --&gt;/. Site routes are derived from scope and project without duplicating styles or publishing each root independently. A failed root must not overwrite previously accepted evidence or block collection of other independent results. Shared qualification rules determine aggregate acceptance.&lt;/p&gt;
+&lt;p&gt;The candidate CI root planner is implemented in &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/modules/ci/"&gt;modules/ci&lt;/a&gt;. Local product execution, dependency-aware selection, parallel scheduling, durable build output and Hugo integration remain open; the fixture does not yet demonstrate real CAD execution.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/multi-root.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Output architecture</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/outputs/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/outputs/</guid><description>
+&lt;p&gt;Status: candidate design for issue #9; no executable acceptance. The owner requires independent BUILD, DOC, PAGES and retained execution logs before further product integration. This document owns output boundaries and shared identities; &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/publication/"&gt;publication&lt;/a&gt; owns the write lifecycle and &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/run-evidence/"&gt;run evidence&lt;/a&gt; owns LOG.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="responsibilities"&gt;Responsibilities&lt;span class="hx:absolute hx:-mt-20" id="responsibilities"&gt;&lt;/span&gt;
+&lt;a href="#responsibilities" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Output&lt;/th&gt;
+&lt;th&gt;Owner&lt;/th&gt;
+&lt;th&gt;Inputs&lt;/th&gt;
+&lt;th&gt;Contents&lt;/th&gt;
+&lt;th&gt;Does not do&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;BUILD&lt;/td&gt;
+&lt;td&gt;Build, with Verification&lt;/td&gt;
+&lt;td&gt;Exact source, resolved plan, runtime&lt;/td&gt;
+&lt;td&gt;Compiled artifacts, CAD results, tests, evidence, qualification manifest&lt;/td&gt;
+&lt;td&gt;Publish failed candidate as accepted output&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;DOC&lt;/td&gt;
+&lt;td&gt;Documentation&lt;/td&gt;
+&lt;td&gt;Controlled source, explicitly selected BUILD evidence&lt;/td&gt;
+&lt;td&gt;Human content, structured data, agent index, projection manifest&lt;/td&gt;
+&lt;td&gt;Run CAD, compile products, render website&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;PAGES&lt;/td&gt;
+&lt;td&gt;Pages&lt;/td&gt;
+&lt;td&gt;Exact DOC projection, selected BUILD assets, trusted site source&lt;/td&gt;
+&lt;td&gt;Hugo HTML/assets, route and publication manifest&lt;/td&gt;
+&lt;td&gt;Recompute BUILD or canonical documentation&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;LOG&lt;/td&gt;
+&lt;td&gt;Run evidence&lt;/td&gt;
+&lt;td&gt;Workflow metadata and execution records from all owners&lt;/td&gt;
+&lt;td&gt;Decisions, configuration, timings, outcomes, diagnostics and raw logs&lt;/td&gt;
+&lt;td&gt;Decide qualification or replace accepted product output&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Source docs/ remains authored documentation; generated DOC is not an alternate authority. Human and agent views derive from the same controlled sources. A current DOC projection may contain older verification evidence, clearly identified as stale. PAGES cannot silently label that evidence current.&lt;/p&gt;
+&lt;div role="img" aria-label="Diagram"&gt;
+&lt;pre class="mermaid hx:mt-6"&gt;
+flowchart LR
+S[Exact source revision] --&amp;gt; B[Build and verification]
+S --&amp;gt; D[Documentation]
+B --&amp;gt;|Accepted evidence identity| D
+D --&amp;gt;|Exact projection| P[Hugo Pages]
+B --&amp;gt;|Referenced assets| P
+B -. execution records .-&amp;gt; L[LOG]
+D -. execution records .-&amp;gt; L
+P -. execution records .-&amp;gt; L
+C[CI planning and integration] -. execution records .-&amp;gt; L
+&lt;/pre&gt;
+&lt;/div&gt;&lt;p&gt;Arrows express data dependencies, not mandatory workflow chaining. A documentation-only refresh may use the last accepted BUILD. A style-only Pages refresh can use an unchanged DOC. LOG captures failures as well as successes independently.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="namespaces-and-physical-storage"&gt;Namespaces and physical storage&lt;span class="hx:absolute hx:-mt-20" id="namespaces-and-physical-storage"&gt;&lt;/span&gt;
+&lt;a href="#namespaces-and-physical-storage" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Three independent axes: output kind, scope (main/test/dev/exp), and project ID. Run identity is an additional axis for historical evidence, not a source branch or project. LOG directory names start with UTC timestamp, then elapsed seconds and recognizable run context; see &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/run-evidence/#run-identity-and-files"&gt;run naming&lt;/a&gt;. TEST denotes candidate review output, not the independent acceptance repository.&lt;/p&gt;
+&lt;p&gt;Proposed physical layout follows existing CBPF scope refs rather than a new monolithic generated branch. The existing catalog&amp;rsquo;s single build branch with scope directories is a migration input, not a second preferred layout.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Output&lt;/th&gt;
+&lt;th&gt;Local candidate location&lt;/th&gt;
+&lt;th&gt;Durable location&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;BUILD&lt;/td&gt;
+&lt;td&gt;build/&lt;!-- raw HTML omitted --&gt;/&lt;!-- raw HTML omitted --&gt;/&lt;/td&gt;
+&lt;td&gt;refs/heads/build/&lt;!-- raw HTML omitted --&gt;, project directories&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;DOC&lt;/td&gt;
+&lt;td&gt;doc/&lt;!-- raw HTML omitted --&gt;/&lt;!-- raw HTML omitted --&gt;/&lt;/td&gt;
+&lt;td&gt;refs/heads/doc/&lt;!-- raw HTML omitted --&gt;, project directories&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;PAGES&lt;/td&gt;
+&lt;td&gt;pages/&lt;!-- raw HTML omitted --&gt;/&lt;/td&gt;
+&lt;td&gt;refs/heads/gh-pages, scoped routes&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;LOG&lt;/td&gt;
+&lt;td&gt;log/&lt;!-- raw HTML omitted --&gt;/&lt;/td&gt;
+&lt;td&gt;refs/heads/log, runs/&lt;!-- raw HTML omitted --&gt;/ (structured records); raw archive storage see run evidence&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Single-root consumers omit the project path segment for compatibility. The PAGES MAIN route is / and other scope routes are /test/, /dev/, /exp/. Multi-root projects appear below their scope, e.g. /lib/ and /dev/cad/. Shared navigation and assets remain owned by the Pages module. Reserved scope names cannot be project routes. A scope-level manifest indexes project manifests; partial updates retain the original identity of unchanged projects.&lt;/p&gt;
+&lt;p&gt;The Git branch name build cannot coexist with build/main; similarly for doc and log. Audit and migrate existing generated refs explicitly; no automatic deletion or renaming. Protect all generated refs from source-branch cleanup. These physical names are proposed for acceptance, not yet deployed.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="manifest-interfaces"&gt;Manifest interfaces&lt;span class="hx:absolute hx:-mt-20" id="manifest-interfaces"&gt;&lt;/span&gt;
+&lt;a href="#manifest-interfaces" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Each output has a small versioned manifest, with a scope index for multi-root consumers. Minimum common fields: schema, kind, repository, scope, project (null for scope index or single-root), source_ref, source_sha, producing workflow/run/attempt, reference_version, inputs and file inventory (relative path, size, SHA-256). Input identities reference immutable commits or artifacts, not just moving branch names. Exclude the manifest itself from its own file hashes. An index includes the manifest digests of included projects.&lt;/p&gt;
+&lt;p&gt;Additional fields by kind:&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Kind&lt;/th&gt;
+&lt;th&gt;Required identity&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;BUILD&lt;/td&gt;
+&lt;td&gt;Resolved plan digest, effective configuration digest, tested tree, qualification status, selected checks, runtime identity and any adoption receipt&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;DOC&lt;/td&gt;
+&lt;td&gt;Controlled source SHA, selected BUILD ref and commit, BUILD source SHA, documentation generator SHA, per-project stale/absent/current state&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;PAGES&lt;/td&gt;
+&lt;td&gt;Exact DOC commit, referenced BUILD commits, renderer SHA, Hugo/theme versions, base URL and route/asset verification&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;LOG&lt;/td&gt;
+&lt;td&gt;Exact run and attempt identity, record availability and integrity; no claim of product acceptance&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;An output&amp;rsquo;s own final Git commit cannot be embedded in the tree it hashes. The publication receipt records the resulting commit externally. DOC and PAGES record their upstream commit identities after resolution, before work begins.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="reuse-sources"&gt;Reuse sources&lt;span class="hx:absolute hx:-mt-20" id="reuse-sources"&gt;&lt;/span&gt;
+&lt;a href="#reuse-sources" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;a href="https://github.com/brainboxemb/lib.py.cad.cbpf/blob/bc3064d91210dbbad967da9184786a335ed24f28/modules/build/src/forge_dev_tools/publish_evidence.py" target="_blank" rel="noopener"&gt;CBPF build evidence publisher&lt;/a&gt;: exact source and target refs, historical preservation, separate evidence publication.&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://github.com/brainboxemb/lib.py.cad.cbpf/blob/bc3064d91210dbbad967da9184786a335ed24f28/modules/pages/src/forge_dev_tools/pages/doc_projection.py" target="_blank" rel="noopener"&gt;CBPF documentation projection&lt;/a&gt;: pinned inputs, staging, controlled source and stale agent evidence. Extract/reuse with Documentation ownership rather than duplicating.&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://github.com/brainboxemb/lib.py.cad.cbpf/blob/bc3064d91210dbbad967da9184786a335ed24f28/docs/dhf/architecture/documentation.md" target="_blank" rel="noopener"&gt;CBPF Pages architecture&lt;/a&gt;: Hugo/Hextra, data and presentation boundaries.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Before implementation reconcile these sources with the existing reference distribution and multi-root candidates. Do not copy model-specific logic into generic output owners.&lt;/p&gt;
+&lt;p&gt;Owner decision (2026-12-10): one permanent generated LOG branch per repository, with all scopes and attempts together; no separate log repository or service. The test repository ref has been initialized with an empty index. Automatic publication and complete raw retention are not yet qualified. LOG must be protected by the eventual merge/cleanup policy.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/outputs.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Repository structure and audience</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/repository-structure/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/repository-structure/</guid><description>
+&lt;p&gt;Candidate standard. Reuse &lt;a href="https://github.com/brainboxemb/brainboxemb.meta/blob/main/docs/20-13-repository-documentation.md" target="_blank" rel="noopener"&gt;portfolio documentation guidance&lt;/a&gt; and &lt;a href="https://github.com/brainboxemb/meta.cad.solidcraft/blob/main/docs/repository-development-models.md" target="_blank" rel="noopener"&gt;CAD development models&lt;/a&gt;.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Location&lt;/th&gt;
+&lt;th&gt;Responsibility&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;README.md&lt;/td&gt;
+&lt;td&gt;Human overview, usage, navigation&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;AGENTS.md&lt;/td&gt;
+&lt;td&gt;Short agent entrypoint, scope, task routing and local exceptions&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;.agents/skills/&lt;!-- raw HTML omitted --&gt;/SKILL.md&lt;/td&gt;
+&lt;td&gt;Task-specific instructions, references and verification&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;docs/dhf/&lt;/td&gt;
+&lt;td&gt;Controlled architecture, specifications, verification, changes, risks, history&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;docs/notes/&lt;/td&gt;
+&lt;td&gt;Current plan, handoff, research, proposals, archive&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;modules/&lt;/td&gt;
+&lt;td&gt;Executable owners: ci, build, verification, documentation, pages, run-evidence, merge-policy, branch-cleanup, release&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;site/&lt;/td&gt;
+&lt;td&gt;Hugo source, layouts and assets&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;.github/workflows/&lt;/td&gt;
+&lt;td&gt;Reference-local orchestration only; excluded from distribution&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;_local_root/&lt;/td&gt;
+&lt;td&gt;Reference-local configuration, tooling and tests; excluded from distribution&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;workflows/&lt;/td&gt;
+&lt;td&gt;Consumer workflow sources mapped to .github/workflows/ in snapshots&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;ci.yml&lt;/td&gt;
+&lt;td&gt;Durable declarative CI policy&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;build.yml&lt;/td&gt;
+&lt;td&gt;Focused work selection, not expanded inventories&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Keep human and agent access separate without duplicating technical truth. Generate revision-bound machine-readable context only where it reduces measured retrieval costs. Validate freshness and offer direct source fallback. Skills use name and description front matter and explicit links from AGENTS; native discovery by each agent is a separate acceptance question. Keep directory README indexes where they own a documentation collection. Do not create empty ceremonial folders.&lt;/p&gt;
+&lt;p&gt;Reference demonstrates integrated behavior; preserve the light profile in tool templates when no integration lane is needed. The three target products require integrated capabilities. Meta owns portfolio/CAD principles; reference owns implementation evidence; templates own acceptance before production adoption. Do not silently override meta.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/repository-structure.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Run evidence and logging infrastructure</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/run-evidence/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/architecture/run-evidence/</guid><description>
+&lt;p&gt;Status: candidate design, issue #9. One common evidence format across workflows and modules. This is diagnostic infrastructure, not a new execution framework or a substitute for qualification.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="coverage-and-ownership"&gt;Coverage and ownership&lt;span class="hx:absolute hx:-mt-20" id="coverage-and-ownership"&gt;&lt;/span&gt;
+&lt;a href="#coverage-and-ownership" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Every CI/build run and attempt must have an identity and final archive record, including failed, cancelled, timed-out, skipped and never-started jobs where GitHub reports them. Apply the same mechanism to Documentation, Pages, Merge Policy, Branch Cleanup and Release after the CI pilot. The collector itself is excluded from automatic collection to prevent recursion; its own failures are visible in Actions and the archive health report.&lt;/p&gt;
+&lt;p&gt;Each executable owner emits records from decisions and work it already performs. The shared run-evidence module owns schema, capture helpers, validation, final collection, archive and human/agent views. GitHub is authoritative for workflow/job status and timestamps; modules are authoritative for their actual decisions and task measurements. A collector must not infer why a task was skipped if the producer did not record the reason.&lt;/p&gt;
+&lt;div role="img" aria-label="Diagram"&gt;
+&lt;pre class="mermaid hx:mt-6"&gt;
+flowchart TD
+G[GitHub workflow event] --&amp;gt; I[Initialize run identity]
+I --&amp;gt; C[Record requested and effective config]
+C --&amp;gt; P[Record plan and decision reasons]
+P --&amp;gt; J[Independent jobs and tasks]
+J --&amp;gt; E[Per-job records and logs]
+E --&amp;gt; A[Upload records even on failure when possible]
+G --&amp;gt; F[GitHub completed-run event]
+A --&amp;gt; F
+F --&amp;gt; R[Trusted collector: exact attempt metadata and logs]
+R --&amp;gt; V{Validate provenance and completeness}
+V --&amp;gt;|Complete| L[Append run archive]
+V --&amp;gt;|Missing or invalid data| M[Append partial record and missing reasons]
+M --&amp;gt; H[Archive health and bounded recovery]
+L --&amp;gt; S[Human summary and agent index]
+&lt;/pre&gt;
+&lt;/div&gt;&lt;p&gt;A completed-run collector is necessary because the original run cannot know its final GitHub conclusion or reliably execute cleanup after cancellation. A trusted reconciliation dispatch repairs missed collection, expired/missing inputs being explicitly recorded. It does not rerun product work. First test the actual GitHub event and rerun semantics before enabling permanent writes.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="run-identity-and-files"&gt;Run identity and files&lt;span class="hx:absolute hx:-mt-20" id="run-identity-and-files"&gt;&lt;/span&gt;
+&lt;a href="#run-identity-and-files" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Use chronological, human-readable names for completed run attempts. The owner requests timestamp first, duration next, then recognizable PR or permanent lane identification.&lt;/p&gt;
+&lt;p&gt;Proposed directory format:&lt;/p&gt;
+&lt;div class="hextra-code-block hx:relative hx:mt-6 hx:first:mt-0 hx:group/code"&gt;
+&lt;div&gt;&lt;div class="highlight"&gt;&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&amp;lt;YYYYMMDD&amp;gt;T&amp;lt;HHMMSS&amp;gt;Z_&amp;lt;duration&amp;gt;s_&amp;lt;context&amp;gt;_&amp;lt;workflow&amp;gt;_&amp;lt;run-id&amp;gt;_a&amp;lt;attempt&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class="hextra-code-copy-btn-container hx:transition hx:group-hover/code:opacity-100 hx:flex hx:gap-1 hx:absolute hx:m-[11px] hx:right-0 hx:top-0"&gt;
+&lt;button
+class="hextra-code-copy-btn hx:group/copybtn hx:cursor-pointer hx:transition-all hx:active:opacity-50 hx:bg-primary-700/5 hx:border hx:border-black/5 hx:text-gray-600 hx:hover:text-gray-900 hx:rounded-md hx:p-1.5 hx:dark:bg-primary-300/10 hx:dark:border-white/10 hx:dark:text-gray-400 hx:dark:hover:text-gray-50"
+title="Copy code"
+aria-label="Copy code"
+data-copied-label="Copied!"
+&gt;
+&lt;div class="hextra-copy-icon hx:group-[.copied]/copybtn:hidden hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;div class="hextra-success-icon hx:hidden hx:group-[.copied]/copybtn:block hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;/button&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;Timestamp is the observed attempt start in UTC, to second precision. Duration is the completed attempt wall time in seconds, rounded to the nearest whole second with a minimum of four digits (never truncated); precise timing stays in timing.json. If start or duration is unavailable, use an explicit unknown marker rather than inventing a value. Use the attempt creation timestamp only as an explicitly recorded fallback for missing start; if neither exists, use unknown-time. Do not use archive collection time.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Context&lt;/th&gt;
+&lt;th&gt;Meaning&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;pr_&lt;!-- raw HTML omitted --&gt;&lt;/td&gt;
+&lt;td&gt;Pull request; target scope separately recorded&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;main&lt;/td&gt;
+&lt;td&gt;Permanent MAIN operation&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;dev&lt;/td&gt;
+&lt;td&gt;Permanent DEV operation&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;exp&lt;/td&gt;
+&lt;td&gt;Permanent EXP operation&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;test&lt;/td&gt;
+&lt;td&gt;Authorized TEST operation, not ordinary PR feedback&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;pr_unknown&lt;/td&gt;
+&lt;td&gt;PR event with no uniquely verified PR association&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;other&lt;/td&gt;
+&lt;td&gt;Other or unresolvable operation&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Examples (illustrative, not actual archived runs):&lt;/p&gt;
+&lt;div class="hextra-code-block hx:relative hx:mt-6 hx:first:mt-0 hx:group/code"&gt;
+&lt;div&gt;&lt;div class="highlight"&gt;&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;runs/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; 20261210T135136Z_0027s_pr_8_ci_48560959318_a1/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; 20261210T135300Z_0018s_dev_ci_48561000001_a1/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; 20261210T135500Z_0009s_main_pages_48561000002_a1/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; 20261210T135700Z_0012s_test_pages_48561000003_a1/
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; 20261210T135900Z_0031s_exp_ci_48561000004_a1/&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class="hextra-code-copy-btn-container hx:transition hx:group-hover/code:opacity-100 hx:flex hx:gap-1 hx:absolute hx:m-[11px] hx:right-0 hx:top-0"&gt;
+&lt;button
+class="hextra-code-copy-btn hx:group/copybtn hx:cursor-pointer hx:transition-all hx:active:opacity-50 hx:bg-primary-700/5 hx:border hx:border-black/5 hx:text-gray-600 hx:hover:text-gray-900 hx:rounded-md hx:p-1.5 hx:dark:bg-primary-300/10 hx:dark:border-white/10 hx:dark:text-gray-400 hx:dark:hover:text-gray-50"
+title="Copy code"
+aria-label="Copy code"
+data-copied-label="Copied!"
+&gt;
+&lt;div class="hextra-copy-icon hx:group-[.copied]/copybtn:hidden hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;div class="hextra-success-icon hx:hidden hx:group-[.copied]/copybtn:block hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;/button&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;Logical record root is log/&lt;!-- raw HTML omitted --&gt;/ locally and runs/&lt;!-- raw HTML omitted --&gt;/ in the proposed LOG ref. During execution, staging uses the immutable repository ID/run ID/attempt key because final duration is not known yet. The collector derives the final display name only after completion, from verified metadata and the authorized run purpose. The workflow token is a stable validated workflow identifier (e.g. ci, pages, merge-policy), not arbitrary title or branch text. Unknown duration uses unknown-duration in place of the seconds token; an unresolved PR number must not be invented.&lt;/p&gt;
+&lt;p&gt;Canonical identity remains repository ID + GitHub run ID + attempt, independent of the display name. Reruns get their own timestamp, duration and attempt suffix. Deduplicate by canonical identity, not display name; preserve the first finalized path and append recovery receipts if missing data is recovered later. Never rename an accepted historical directory because metadata or duration was corrected. A generated run index maps canonical identities to paths and supports filtering by context, workflow, outcome and source. No need to parse names to recover authoritative fields. Sort by UTC timestamp for human navigation; unknown timestamps are separately identified in the index.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;File&lt;/th&gt;
+&lt;th&gt;Authority and contents&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;manifest.json&lt;/td&gt;
+&lt;td&gt;Schema, repository name/ID, workflow path/revision, event, run ID, attempt, run URL, head ref/SHA, base ref/SHA if applicable, actual tested tree/commit when observed, intended scope, collector revision, GitHub conclusion, display name and its timestamp/duration basis, completeness, file inventory&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;configuration.json&lt;/td&gt;
+&lt;td&gt;Requested source config identities and allowlisted effective values, branch policy, execution settings, reference version, runtime/dependency pins; source paths and digests&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;plan.json&lt;/td&gt;
+&lt;td&gt;Resolved project/module/model/task/check inventory, prerequisite edges, expected outputs, full/focused/reuse mode and plan digest&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;decisions.json&lt;/td&gt;
+&lt;td&gt;Ordered owner decisions with stable reason codes, affected item, selected/excluded outcome and linked inputs&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;timing.json&lt;/td&gt;
+&lt;td&gt;GitHub workflow/job timestamps, queue and wall time, job duration sum, task spans, observed process/RPC counts where meaningful&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;results.json&lt;/td&gt;
+&lt;td&gt;Per-project/module/task status, attempts, failure class, exit code where available, result/log references, missing expected records, reuse/publication receipts&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;summary.md&lt;/td&gt;
+&lt;td&gt;Generated concise human report from those same records, not another authority&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;jobs/&lt;!-- raw HTML omitted --&gt;/&lt;/td&gt;
+&lt;td&gt;Separate producer records and stdout/stderr references; never concurrent writes to one JSON file&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;github/&lt;/td&gt;
+&lt;td&gt;Raw GitHub job/workflow log archive or its verified storage reference and digest&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;A task uses a stable owner/project/task ID and a unique execution ID for repeated work. Task spans contain start/end UTC for correlation and monotonic elapsed seconds for duration. Record only observed values; unavailable fields are null with a reason. No invented measurements or success on missing evidence.&lt;/p&gt;
+&lt;h3 data-hextra-search-id="example-decision"&gt;Example decision&lt;span class="hx:absolute hx:-mt-20" id="example-decision"&gt;&lt;/span&gt;
+&lt;a href="#example-decision" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h3&gt;&lt;div class="hextra-code-block hx:relative hx:mt-6 hx:first:mt-0 hx:group/code"&gt;
+&lt;div&gt;&lt;div class="highlight"&gt;&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-json" data-lang="json"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="p"&gt;{&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nt"&gt;&amp;#34;sequence&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt; &lt;span class="mi"&gt;3&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nt"&gt;&amp;#34;owner&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;ci&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nt"&gt;&amp;#34;subject&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;project:cad&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nt"&gt;&amp;#34;decision&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;excluded&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nt"&gt;&amp;#34;reason&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;ROOT_UNCHANGED&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nt"&gt;&amp;#34;inputs&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;:&lt;/span&gt; &lt;span class="p"&gt;[&lt;/span&gt;&lt;span class="s2"&gt;&amp;#34;plan.json#changed_paths&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;configuration.json#roots&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;]&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="p"&gt;}&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class="hextra-code-copy-btn-container hx:transition hx:group-hover/code:opacity-100 hx:flex hx:gap-1 hx:absolute hx:m-[11px] hx:right-0 hx:top-0"&gt;
+&lt;button
+class="hextra-code-copy-btn hx:group/copybtn hx:cursor-pointer hx:transition-all hx:active:opacity-50 hx:bg-primary-700/5 hx:border hx:border-black/5 hx:text-gray-600 hx:hover:text-gray-900 hx:rounded-md hx:p-1.5 hx:dark:bg-primary-300/10 hx:dark:border-white/10 hx:dark:text-gray-400 hx:dark:hover:text-gray-50"
+title="Copy code"
+aria-label="Copy code"
+data-copied-label="Copied!"
+&gt;
+&lt;div class="hextra-copy-icon hx:group-[.copied]/copybtn:hidden hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;div class="hextra-success-icon hx:hidden hx:group-[.copied]/copybtn:block hx:pointer-events-none hx:h-4 hx:w-4"&gt;&lt;/div&gt;
+&lt;/button&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;Suggested reason codes: ROOT_CHANGED, ROOT_UNCHANGED, SHARED_CHANGE, FULL_REQUIRED, DOCS_ONLY, BRANCH_REJECTED, PREREQUISITE_FAILED, REUSE_ACCEPTED, REUSE_REJECTED, PUBLISH_ACCEPTED, PUBLISH_REJECTED. Code definitions and required fields become a versioned specification; messages are human explanations, not machine decision keys.&lt;/p&gt;
+&lt;h3 data-hextra-search-id="timing-semantics"&gt;Timing semantics&lt;span class="hx:absolute hx:-mt-20" id="timing-semantics"&gt;&lt;/span&gt;
+&lt;a href="#timing-semantics" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h3&gt;&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Metric&lt;/th&gt;
+&lt;th&gt;Definition&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Workflow wall&lt;/td&gt;
+&lt;td&gt;Final observed completion minus run-attempt start; where GitHub exposes only completed-attempt updated_at, label it a completion proxy and record source timestamps&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Queue&lt;/td&gt;
+&lt;td&gt;Observed job start minus job creation/queue timestamp when available; otherwise unknown&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Job sum&lt;/td&gt;
+&lt;td&gt;Sum of observed job durations; overlaps count, not wall time or billed minutes&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Task elapsed&lt;/td&gt;
+&lt;td&gt;Monotonic end minus start in producing process&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Preparation / execution / verification / publication&lt;/td&gt;
+&lt;td&gt;Named spans, may nest or overlap; do not sum inclusive spans as exclusive work&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Resource counters&lt;/td&gt;
+&lt;td&gt;Actual workers, process starts, API/RPC calls and artifact sizes when available&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Use comparable workloads, config/runtime/reference identity and runner platform for performance comparisons. Collect timing from existing execution paths, not extra product executions.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="retention-and-storage-decision"&gt;Retention and storage decision&lt;span class="hx:absolute hx:-mt-20" id="retention-and-storage-decision"&gt;&lt;/span&gt;
+&lt;a href="#retention-and-storage-decision" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Proposed pilot: append compact structured records to one protected LOG branch indefinitely (until an approved retention policy changes); retain raw per-attempt logs as compressed GitHub artifacts for 90 days or the repository&amp;rsquo;s lower permitted limit. Keep raw archive hash, size, artifact ID, retention/expiry and availability in the durable record. After expiry mark raw logs unavailable; never claim their bytes are still retained. Archive collection failures must remain visible.&lt;/p&gt;
+&lt;p&gt;This is a cost-controlled candidate, not an agreement to discard required long-term raw logs. Measure per-run structured and compressed sizes, projected monthly storage and retrieval effort during the pilot. Decide whether complete raw logs require a longer-lived archive before reference acceptance. Do not put unlimited verbose traces into Git by default or create an external logging service. Accepted product evidence remains governed by BUILD retention, independently of LOG.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="security-and-failure-handling"&gt;Security and failure handling&lt;span class="hx:absolute hx:-mt-20" id="security-and-failure-handling"&gt;&lt;/span&gt;
+&lt;a href="#security-and-failure-handling" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Capture only allowlisted effective configuration; do not dump process environments, tokens, credentials or arbitrary command arguments. Redact and bound raw logs before durable copying; GitHub masking alone is not proof of safe publication. Treat PR logs and artifacts as untrusted data. Privileged collector uses reviewed stable code, exact run/attempt API records, safe archive parsing and strict file/size limits; it does not check out or execute PR code. Fork and public-repository cases require explicit leakage review. Keep raw logs out of public Pages and agent projections by default.&lt;/p&gt;
+&lt;p&gt;Use per-job immutable artifacts named by run/attempt/job, no shared file writes. Archive by compare-and-swap against the observed LOG ref; on concurrent append retry from the latest ref with a bounded retry count, preserving all other runs. Exact repeat is idempotent. Conflicting bytes for a finalized identity fail and require review; append a separate recovery receipt for later missing data, not silent replacement. Missing records yield partial/unknown, not success. Archive failures never trigger product publication or erase prior evidence.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="existing-reusable-inputs"&gt;Existing reusable inputs&lt;span class="hx:absolute hx:-mt-20" id="existing-reusable-inputs"&gt;&lt;/span&gt;
+&lt;a href="#existing-reusable-inputs" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;a href="https://github.com/brainboxemb/2026-011-04.cad.cbpf.catalog/blob/fd07d5d1d0341fcddc5ab5399551f2b74091ac26/modules/build/src/cad_model_build/performance_summary.py" target="_blank" rel="noopener"&gt;Catalog performance summary&lt;/a&gt; already renders measured phase/worker/RPC data.&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://github.com/brainboxemb/2026-011-04.cad.cbpf.catalog/blob/fd07d5d1d0341fcddc5ab5399551f2b74091ac26/modules/ci/src/cad_model_ci/verification_history.py" target="_blank" rel="noopener"&gt;Catalog verification history&lt;/a&gt; already binds GitHub attempt and artifact identity.&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://github.com/brainboxemb/lib.py.cad.cbpf/blob/bc3064d91210dbbad967da9184786a335ed24f28/docs/dhf/architecture/development.md" target="_blank" rel="noopener"&gt;CBPF qualification architecture&lt;/a&gt; already records resolved plan, actual checks, environment and reuse receipts.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Reuse these records and adapters where possible. First implement the minimum capture/collector slice in the test repository; no external service, new test framework or generic tracing dependency.&lt;/p&gt;
+&lt;p&gt;First implementation: &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/modules/run-evidence/architecture/"&gt;run-evidence module&lt;/a&gt;. The initial read-only pilot uses a completed-attempt API timing proxy, explicitly labels partial records and observes raw ZIP size/hash without retaining the bytes. TEST purpose receipt, producer instrumentation and durable retention remain open.&lt;/p&gt;
+&lt;p&gt;Live pilot finding: the GitHub attempt API updates associated PR head/base fields when the PR advances. Use its unique run-linked PR number for diagnostic naming only, with matching repository and head ref. Preserve exact run head independently; store mutable association separately and leave historical base/scope unknown until an original producer receipt is available. Do not lose the readable PR label just because the current PR has advanced.&lt;/p&gt;
+&lt;p&gt;Producer receipt pilot: capture original event identity (including PR base/head), actual checkout commit/tree, workflow SHA and exact tracked requested configuration digests. This is emitted by the executing job, not reconstructed from mutable GitHub PR metadata. Effective configuration and selection reasons remain the CI owner&amp;rsquo;s responsibility. Receipt ingestion is implemented for the pilot artifact; full producer coverage remains open.&lt;/p&gt;
+&lt;p&gt;The pilot now ingests the CI owner&amp;rsquo;s actual host-check matrix, decision reasons, consumed configuration subset and monotonic planning duration from the exact run-attempt artifact. These remain producer-reported diagnostic data; full repository coverage and actual task results are explicit gaps. See the &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/verification/output-infrastructure/"&gt;verification specification&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;Owner approved a single LOG ref per repository. Initial public publication pilot is restricted to API-observed run metadata, not arbitrary producer artifacts or raw logs. The test repository is public; full producer and raw-log retention require a separate leakage and retention decision. Completion collection workflow is proposed on default branch in test PR #6; it is read-only until actual event delivery is qualified. Remote transport uses the exact Git lease with bounded retry.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/docs/dhf/architecture/run-evidence.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>

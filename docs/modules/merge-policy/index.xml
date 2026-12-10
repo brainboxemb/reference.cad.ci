@@ -1,0 +1,45 @@
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>CAD CI Reference – Merge policy</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/modules/merge-policy/</link><description>Recent content in Merge policy on CAD CI Reference</description><generator>Hugo -- gohugo.io</generator><language>en</language><atom:link href="https://brainboxemb.github.io/reference.cad.ci/docs/modules/merge-policy/index.xml" rel="self" type="application/rss+xml"/><item><title>Merge policy module architecture</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/modules/merge-policy/architecture/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/modules/merge-policy/architecture/</guid><description>
+&lt;p&gt;Status: describes the imported candidate, not qualified live behavior. System policy is owned by &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/merge-policy/"&gt;merge and cleanup&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="boundaries-and-interfaces"&gt;Boundaries and interfaces&lt;span class="hx:absolute hx:-mt-20" id="boundaries-and-interfaces"&gt;&lt;/span&gt;
+&lt;a href="#boundaries-and-interfaces" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Input: owner command, repository, PR number, actor, repository owner, resolution prefix, GH_TOKEN. Entrypoint: python -m cad_model_merge_policy. Output: merge commit SHA or already-merged result; failure raises an error. Side effects: GitHub merge/ref API, permanent CI and cleanup dispatch, resolution PR/ref cleanup.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Source&lt;/th&gt;
+&lt;th&gt;Responsibility&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/merge-policy/src/cad_model_merge_policy/policy.py" target="_blank" rel="noopener"&gt;policy.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Pure allowed branch pairs and merge method&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/merge-policy/src/cad_model_merge_policy/resolution.py" target="_blank" rel="noopener"&gt;resolution.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Parse reviewed resolution command and verify merge object&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/merge-policy/src/cad_model_merge_policy/__main__.py" target="_blank" rel="noopener"&gt;&lt;strong&gt;main&lt;/strong&gt;.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;CLI, actor validation, GitHub adapter and normal/resolved execution&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;div role="img" aria-label="Diagram"&gt;
+&lt;pre class="mermaid hx:mt-6"&gt;
+flowchart TD
+A[Owner command] --&amp;gt; B{Authorized actor?}
+B --&amp;gt;|No| F[Reject]
+B --&amp;gt;|Yes| C{Command}
+C --&amp;gt;|Normal| D[Read PR and classify branch pair]
+D --&amp;gt; E[Require non-draft exact green CI]
+E --&amp;gt; G[Merge with expected head SHA]
+C --&amp;gt;|Resolved| H[Validate original PR and review tree]
+H --&amp;gt; I[Recheck source refs and evidence]
+I --&amp;gt; J[Create and verify merge object]
+J --&amp;gt; K[Advance target ref]
+G --&amp;gt; L[Dispatch CI and cleanup]
+K --&amp;gt; L
+&lt;/pre&gt;
+&lt;/div&gt;&lt;h2 data-hextra-search-id="verification-and-gaps"&gt;Verification and gaps&lt;span class="hx:absolute hx:-mt-20" id="verification-and-gaps"&gt;&lt;/span&gt;
+&lt;a href="#verification-and-gaps" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/merge-policy/tests/test_policy.py" target="_blank" rel="noopener"&gt;Policy tests&lt;/a&gt; exercise classification, CI selection, governance paths and resolution orchestration using mocks. &lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/merge-policy/tests/test_resolution.py" target="_blank" rel="noopener"&gt;Resolution tests&lt;/a&gt; exercise parsing and merge object identity. These are unit-level checks; live acceptance is separate. The imported governance paths still refer to the SCPF layout; normal merge must be reviewed for same-repository head and exact base/qualification semantics. Cleanup dispatch currently targets a workflow not yet enabled here. Do not activate writes until these gaps are addressed and live acceptance passes.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/merge-policy/docs/architecture.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>

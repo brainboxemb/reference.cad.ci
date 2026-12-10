@@ -1,0 +1,45 @@
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>CAD CI Reference – Reference release module</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/modules/release/</link><description>Recent content in Reference release module on CAD CI Reference</description><generator>Hugo -- gohugo.io</generator><language>en</language><atom:link href="https://brainboxemb.github.io/reference.cad.ci/docs/modules/release/index.xml" rel="self" type="application/rss+xml"/><item><title>Reference release module architecture</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/modules/release/architecture/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/modules/release/architecture/</guid><description>
+&lt;p&gt;Candidate; source assembly, archive verification and local installation only. System distribution requirements: &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/distribution/"&gt;distribution&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;SCPF&amp;rsquo;s release workflow owns exact source and durable build validation, command parsing and GitHub release publication. The existing &lt;a href="https://github.com/brainboxemb/lib.py.solidcraft.forge/tree/92a32a8d08ae7dd50579a19f72edfaf21c3ce5f9/modules/release" target="_blank" rel="noopener"&gt;release module&lt;/a&gt; is the baseline for the later publication gate. Product-specific library release validation is not a reusable snapshot assembler.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Component&lt;/th&gt;
+&lt;th&gt;Responsibility&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/src/cad_reference_release/snapshot.py" target="_blank" rel="noopener"&gt;snapshot.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Exact tracked blobs, format-safe markers, manifest, deterministic archive and strict verification&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/src/cad_reference_release/install.py" target="_blank" rel="noopener"&gt;install.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Verified local copy, ownership preflight and installed version record&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/src/cad_reference_release/__main__.py" target="_blank" rel="noopener"&gt;&lt;strong&gt;main&lt;/strong&gt;.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;CLI for assembly and verification&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/tests/test_snapshot.py" target="_blank" rel="noopener"&gt;test_snapshot.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Unit tests and temporary Git repository integration&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Inputs: exact commit SHA, explicit tracked file selection, numeric reference version. Outputs: versioned ZIP with reference-manifest.json, source commit, version, path, mode, size and SHA-256 per distributed file. Git reads the commit, not the working tree; no network or publication side effects. Regular files only, deterministic ordering, timestamps and stored bytes. The archive refuses overwrite. Verify the complete member set, metadata and hashes before consumer copy. Non-commentable files retain original bytes. Manifest integrity checks are not a signature; trust the immutable release and independently qualified archive identity. A published asset hash and acceptance evidence must be bound to the release before adoption.&lt;/p&gt;
+&lt;div role="img" aria-label="Diagram"&gt;
+&lt;pre class="mermaid hx:mt-6"&gt;
+flowchart TD
+A[Exact source commit + explicit paths] --&amp;gt; B[Read tracked blobs]
+B --&amp;gt; C[Insert format-safe version headers]
+C --&amp;gt; D[Hash final bytes]
+D --&amp;gt; E[Assemble ZIP and manifest]
+E --&amp;gt; F[Verify entire archive]
+F --&amp;gt; G[Independent qualification of exact archive]
+G --&amp;gt; H[Future authorized release gate]
+&lt;/pre&gt;
+&lt;/div&gt;&lt;p&gt;Open: accepted file selection, independent archive acceptance, live consumer update workflow, GitHub release asset binding, immutable tag verification and authorized publication. Current format supports stable MAJOR.MINOR.PATCH versions. No draft or prerelease version syntax is accepted yet. Limits: 64 MiB per file, 256 MiB total; no reason to expand before observed need.&lt;/p&gt;
+&lt;h2 data-hextra-search-id="consumer-copy"&gt;Consumer copy&lt;span class="hx:absolute hx:-mt-20" id="consumer-copy"&gt;&lt;/span&gt;
+&lt;a href="#consumer-copy" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Verify the complete archive, select explicit paths, reject symlinks, unowned conflicting files, locally modified or missing previously installed files, and silent changes to the owned path set. Record installed version, source and per-file hashes in &lt;code&gt;.reference/installed.json&lt;/code&gt;. Repeated identical installation is a no-op. Unselected paths are never touched. Preflight runs before writes; individual replacements are atomic, not the complete update. The update action must work in a disposable checkout and must not commit a failed or partially applied update. The updater and independent fixtures are locally owned.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/0ea9c67cea18fb6c6d15ed6fbda32bc2f7e102e4/modules/release/docs/architecture.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
