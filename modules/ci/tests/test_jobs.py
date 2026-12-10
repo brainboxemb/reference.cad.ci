@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from cad_reference_ci.jobs import execute_task, matrix, resolve, verify
+from cad_reference_ci.jobs import execute_job, execute_task, matrix, resolve, verify
 from cad_reference_ci.roots import ConfigError
 
 
@@ -102,3 +102,17 @@ class JobTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             self.plan()
 
+
+    def test_batch_keeps_failure_and_skips_on_same_runner(self):
+        for scheduler in ("local", "local-parallel"):
+            with self.subTest(scheduler=scheduler):
+                job = resolve(self.repo, "minimal", "example", self.request, scheduler=scheduler)
+                output = self.repo / scheduler
+                result = execute_job(self.repo, job, output)
+                self.assertEqual("failure", result["conclusion"])
+                self.assertGreaterEqual(result["elapsed_seconds"], 0)
+                self.assertEqual(["success", "failure", "skipped"], [
+                    json.loads((output / ident / "task-result.json").read_text())["status"]
+                    for ident in ("a", "b", "c")])
+                with self.assertRaises(ConfigError):
+                    execute_job(self.repo, job, output)
