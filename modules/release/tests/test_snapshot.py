@@ -121,7 +121,7 @@ class SnapshotTests(unittest.TestCase):
 
     def test_missing_duplicate_and_unsafe_paths(self):
         for paths in (["missing.py"], ["tool.py", "tool.py"], ["tool.py", "TOOL.py"],
-                      ["../tool.py"], ["/tool.py"], [".git/config"], ["CON.txt"],
+                      ["../tool.py"], ["/tool.py"], [".git/config"], ["nested/.git/config"], ["CON.txt"],
                       ["config.json", "config.json/child"], [MANIFEST]):
             with self.subTest(paths=paths), self.assertRaises(SnapshotError):
                 self.build(paths=paths)

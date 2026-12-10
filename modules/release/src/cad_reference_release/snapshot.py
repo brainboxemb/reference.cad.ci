@@ -46,7 +46,7 @@ def _path(path: str) -> str:
     if not isinstance(path, str) or not _PATH.fullmatch(path):
         raise SnapshotError(f"unsupported snapshot path: {path!r}")
     for part in path.split("/"):
-        if (part in {"", ".", ".."} or part.endswith(".")
+        if (part in {"", ".", ".."} or part.casefold() == ".git" or part.endswith(".")
                 or part.split(".")[0].upper() in _WINDOWS_NAMES):
             raise SnapshotError(f"unsafe snapshot path: {path!r}")
     if path.casefold() == MANIFEST.casefold() or path.split("/")[0].casefold() == ".git":
