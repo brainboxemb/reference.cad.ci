@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from cad_reference_run_evidence.publish import RemoteArchive, public_record
+from cad_reference_run_evidence.publish import RemoteArchive, public_record, require_completion_event
 from cad_reference_run_evidence.record import EvidenceError, write_candidate
 from test_record import REPO, SHA, attempt
 
@@ -70,3 +70,18 @@ class RemoteArchiveTests(unittest.TestCase):
         with patch.object(self.publisher, "_invoke", side_effect=invoke):
             with self.assertRaisesRegex(EvidenceError, "denied"):
                 self.publisher.append(record)
+
+    def test_completion_event_binds_exact_repository_run_and_attempt(self):
+        env = {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_REF": "refs/heads/main",
+               "GITHUB_REPOSITORY": REPO,
+               "GITHUB_WORKFLOW_REF": REPO + "/.github/workflows/log.yml@refs/heads/main"}
+        event = {"action": "completed", "repository": {"full_name": REPO},
+                 "workflow_run": {"id": 123, "run_attempt": 2, "status": "completed",
+                                  "path": ".github/workflows/ci.yml",
+                                  "repository": {"full_name": REPO}}}
+        require_completion_event(env, event, REPO, 123, 2, SHA)
+        with self.assertRaises(EvidenceError):
+            require_completion_event(env, event, REPO, 123, 1, SHA)
+        with self.assertRaises(EvidenceError):
+            require_completion_event(dict(env, GITHUB_REF="refs/heads/dev"),
+                                     event, REPO, 123, 2, SHA)

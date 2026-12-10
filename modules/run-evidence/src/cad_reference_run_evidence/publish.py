@@ -106,6 +106,23 @@ class RemoteArchive:
         raise EvidenceError("remote LOG ref moved too often; bounded retry exhausted")
 
 
+def require_completion_event(env, event, repository, run_id, attempt, revision):
+    """Bind the write request to the actual trusted workflow_run delivery."""
+    if (env.get("GITHUB_EVENT_NAME") != "workflow_run"
+            or env.get("GITHUB_REF") != "refs/heads/main"
+            or env.get("GITHUB_REPOSITORY") != repository
+            or env.get("GITHUB_WORKFLOW_REF") != repository + "/.github/workflows/log.yml@refs/heads/main"):
+        raise EvidenceError("publication requires trusted main completion workflow")
+    row = event.get("workflow_run") or {}
+    if (event.get("action") != "completed" or row.get("status") != "completed"
+            or row.get("id") != run_id or row.get("run_attempt") != attempt
+            or row.get("path") != ".github/workflows/ci.yml"
+            or (event.get("repository") or {}).get("full_name") != repository
+            or (row.get("repository") or {}).get("full_name") != repository
+            or not _SHA.fullmatch(revision)):
+        raise EvidenceError("completion delivery does not match publication request")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository", required=True)
@@ -130,9 +147,11 @@ def main():
     if not args.publish:
         print(folder)
         return
-    if (os.environ.get("GITHUB_EVENT_NAME") != "workflow_run"
-            or os.environ.get("GITHUB_REF") != "refs/heads/main"):
-        raise EvidenceError("publication requires trusted main completion workflow")
+    event_file = Path(os.environ["GITHUB_EVENT_PATH"])
+    if event_file.stat().st_size > 16 * 1024 * 1024:
+        raise EvidenceError("completion event exceeds size limit")
+    require_completion_event(os.environ, json.loads(event_file.read_text(encoding="utf-8")),
+                             repository, args.run_id, args.attempt, args.collector_revision)
     # Use environment-based Git authorization; no token in URL or command line.
     import base64
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_COUNT="1",
