@@ -8,7 +8,7 @@ Status: candidate. This document describes the overall system, module boundaries
 |---|---|---|
 | Root ci.yml | Durable branch, qualification, runtime and output configuration | Configuration owner: CI |
 | Root build.yml | Explicit work selection; no expanded model inventory | Configuration owner: CI/build |
-| modules/ci | Branch validation, change classification, task planning | Planned |
+| modules/ci | Branch validation, change classification, task planning | [Module architecture](../../../modules/ci/docs/architecture.md) |
 | modules/build | Discovery, execution and durable build evidence | Planned |
 | modules/verification | Product and infrastructure checks | Planned |
 | modules/merge-policy | Authorized integration and strategy | [Module architecture](../../../modules/merge-policy/docs/architecture.md) |
@@ -53,3 +53,7 @@ Qualification, cleanup and publication have separate failure paths. A failed gat
 Draft and Ready use independent parallel checks; continue collecting evidence after failures without weakening the aggregate. Ready requires all selected mandatory checks on the exact candidate. PR qualification is read-only; a separate trusted operation may publish TEST. Docs-only changes do not invoke unrelated product checks. PR site validation does not deploy. Permanent output is qualified on the exact source or reuses only explicitly allowed exact tree/run/dependency/selection evidence. Prefer pinned dependencies and least privilege; no secrets in PR jobs. No multiline shell programs in workflows. Measure elapsed and job time, invocations and selection; target PR <=120 s for agreed workloads without dropping checks.
 
 Use existing selection/discovery and batch execution, not a new framework. Library, catalog and Rust tool may have distinct product tasks. Use isolated acceptance fixtures to demonstrate equal lifecycle. See [merge policy](merge-policy.md), [publication](publication.md) and [audit](../verification/audit.md). Detailed internal flows and source/test links belong in the owning modules; do not duplicate them here.
+
+## Multiple product roots
+
+An optional project-root mapping supports independent library, catalog and tool roots using shared CI infrastructure. See [multi-root architecture](multi-root.md). This is a candidate planning layer; execution and publication are not yet integrated.
