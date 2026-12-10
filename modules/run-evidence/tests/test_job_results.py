@@ -3,6 +3,9 @@ import copy
 import hashlib
 import io
 import json
+import os
+from pathlib import Path
+import tempfile
 from unittest.mock import Mock, patch
 import unittest
 from zipfile import ZipFile
@@ -103,10 +106,45 @@ class JobEvidenceTests(unittest.TestCase):
         self.client.artifacts.assert_not_called()
         self.assertIsNone(records["results.json"]["producer_results"])
         self.assertEqual("github-observed-metadata-only", records["manifest.json"]["publication_profile"])
-        with patch("sys.argv", ["publish", "--repository", REPO, "--run-id", "123", "--attempt", "1",
-                               "--collector-revision", SHA, "--publish", "--collect-job"]):
-            with self.assertRaisesRegex(EvidenceError, "read-only"):
+        self.client.download_receipt.assert_not_called()
+
+    def test_combined_cli_retains_diagnostics_and_only_appends_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            event = root / "event.json"
+            event.write_text(json.dumps({"action": "completed", "repository": {"full_name": REPO},
+                                         "workflow_run": self.run}))
+            env = {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_REF": "refs/heads/main",
+                   "GITHUB_REPOSITORY": REPO, "GITHUB_EVENT_PATH": str(event),
+                   "GITHUB_WORKFLOW_REF": REPO + "/.github/workflows/log.yml@refs/heads/main",
+                   "GH_TOKEN": "fixture-token"}
+            output = root / "diagnostics"
+
+            def append(folder):
+                manifest = json.loads((folder / "manifest.json").read_text())
+                self.assertEqual("github-observed-metadata-only", manifest["publication_profile"])
+                self.assertNotIn("job_plan", manifest)
+                self.assertIsNone(json.loads((folder / "results.json").read_text())["producer_results"])
+                self.assertEqual("not-collected",
+                                 json.loads((folder / "plan.json").read_text())["availability"])
+                return {"status": "appended"}
+
+            with patch.dict(os.environ, env, clear=True), patch("sys.argv", [
+                    "publish", "--repository", REPO, "--run-id", "123", "--attempt", "1",
+                    "--collector-revision", SHA, "--publish", "--collect-job", "--output", str(output)]), \
+                    patch("cad_reference_run_evidence.publish.GitHub", return_value=self.client), \
+                    patch("cad_reference_run_evidence.publish.require_collector_checkout") as checkout, \
+                    patch("cad_reference_run_evidence.publish.RemoteArchive") as publisher:
+                publisher.return_value.append.side_effect = append
                 main()
+            checkout.assert_called_once_with(SHA)
+            publisher.return_value.append.assert_called_once()
+            self.client.attempt.assert_called_once_with(123, 1)
+            self.client.jobs.assert_called_once_with(123, 1)
+            folder, = output.iterdir()
+            manifest = json.loads((folder / "manifest.json").read_text())
+            self.assertEqual("read-only-job-diagnostics", manifest["publication_profile"])
+            self.assertEqual(self.job, json.loads((folder / "plan.json").read_text())["job"])
 
     def test_missing_and_rejected_task_receipts_keep_partial_evidence(self):
         self.artifacts.pop()
