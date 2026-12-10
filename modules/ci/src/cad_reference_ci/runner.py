@@ -45,10 +45,13 @@ def execute(modules):
     for module in modules:
         execute_python_tests(module.root / "src", module.root / "tests")
 
-def execute_python_tests(source, tests, *, cwd=None):
+def execute_python_tests(source, tests, *, cwd=None, pattern=None):
     """Reuse the local-source unittest invocation for module and project owners."""
+    command = [sys.executable, "-m", "unittest", "discover", "-s", str(tests), "-v"]
+    if pattern is not None:
+        command.extend(["-p", pattern])
     subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", str(tests), "-v"],
+        command,
         env=_source_env(source),
         cwd=cwd,
         check=True,

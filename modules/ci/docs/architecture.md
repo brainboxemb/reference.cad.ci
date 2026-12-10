@@ -23,3 +23,7 @@ Exact-source guard: a project with uncommitted changes cannot produce host quali
 ## Planning evidence
 
 The host-check planner optionally writes a structured producer record using `plan --evidence <new-file>`. Root selection and reason codes come from the same `RepositoryRoots.selection` call that selects work; `resolve_plan` builds the actual matrix and records host-check inclusion/exclusion, consumed configuration values, plan digest and monotonic elapsed time. The CLI records its checkout SHA as a producer identity. This is a host-check plan, not complete repository qualification, and does not infer a CAD result or dump the complete configuration. The independent collector owns later run-attempt binding and trust validation.
+
+## Resolved Jobs
+
+[jobs.py](../src/cad_reference_ci/jobs.py) resolves an explicit owner task selection to an immutable Test Plan, using the existing root model and runner. It emits a GitHub matrix and validates the exact plan again before a worker executes a selected test file. See [Job architecture](../../../docs/dhf/architecture/jobs.md). No internal scheduler or arbitrary command language.
