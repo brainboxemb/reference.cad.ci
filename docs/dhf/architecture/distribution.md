@@ -37,6 +37,12 @@ YAML and TOML use comments; Markdown and HTML use HTML comments; CSS uses block 
 
 The snapshot includes a machine-readable manifest recording its reference version, qualified source commit, relative paths and SHA-256 hashes of the final distributed bytes, including any inserted version headers. The manifest does not hash itself recursively. The tag and release evidence bind the manifest to the accepted snapshot. Qualify the exact stamped files before release; do not modify an accepted snapshot or reuse its version for different bytes. A new accepted release gets a new version. Version headers establish origin, not local integrity: compare hashes to detect local edits. No per-file version counter is required.
 
+## Snapshot update action
+
+The independent test repository owns a manually dispatched GitHub Action named Update reference snapshot (see [test issue #1](https://github.com/brainboxemb/reference.cad.ci.test/issues/1)). Input: explicit published reference version, never a moving source branch. Download the matching release archive and manifest, verify version and all distributed hashes, copy only the selected reference-owned paths and record the version. Preserve independent tests, local configuration and the updater itself. Repeating an identical update must be a no-op; invalid or corrupt snapshots fail before writes.
+
+The action prepares one update commit/PR; acceptance runs against the locally copied files. Integration remains subject to the merge policy. Account for GitHub token permissions and event-trigger semantics so qualification cannot be skipped. Keep workflows thin and reuse the copy/verification operation rather than introducing a synchronization service. The test repository exercises pre-release candidates separately from published snapshot updates; the first published snapshot must already have independent acceptance evidence.
+
 ## Consumer adoption
 
 Copy the applicable qualified source files, including their module tests and documentation, from the published snapshot. The consumer must execute its local CI without fetching the current reference branch, a live service, submodule or separately installed reference tool. Keep product-specific configuration and source outside the copied implementation boundary. Preserve reference headers; record snapshot version, copied file set and any approved local adaptations. An audit can group files by reference version and compare the bytes with the matching snapshot. A local adaptation does not become an official reference release.
