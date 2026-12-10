@@ -1,0 +1,37 @@
+schema: 1
+blocks:
+  - type: hero
+    eyebrow: CAD engineering infrastructure
+    title: CAD CI Reference
+    lead: One reference for CI, merge and cleanup policy, build evidence and Hugo publication.
+    badges: [Reference fixture, Not qualified for publication]
+    actions:
+      - label: Documentation
+        route: docs/
+        primary: true
+      - label: Browse examples
+        route: examples/
+      - label: Verification
+        route: verification/
+  - type: flow
+    title: Qualification lifecycle
+    description: Source qualification and publication are separate responsibilities.
+    steps:
+      - title: Qualify
+        description: Run selected checks on the exact candidate.
+      - title: Integrate
+        description: Execute the authorized merge policy.
+      - title: Publish
+        description: Verify the matching scope before publication.
+  - type: links
+    title: Engineering sources
+    description: The website is a generated view of controlled source.
+    items:
+      - label: Architecture
+        description: Design History File and engineering requirements.
+        url: https://github.com/brainboxemb/reference.cad.ci/tree/main/docs/dhf
+        external: true
+      - label: Independent acceptance
+        description: Isolated qualification repository.
+        url: https://github.com/brainboxemb/reference.cad.ci.test
+        external: true

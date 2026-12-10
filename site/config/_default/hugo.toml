@@ -1,0 +1,13 @@
+baseURL = "https://brainboxemb.github.io/reference.cad.ci/"
+defaultContentLanguage = "en"
+title = "CAD CI Reference"
+enableRobotsTXT = false
+
+[outputs]
+  home = ["HTML", "RSS", "JSON"]
+
+[markup.highlight]
+  noClasses = false
+
+[params]
+cadSourceRepository = "brainboxemb/reference.cad.ci"
