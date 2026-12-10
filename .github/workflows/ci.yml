@@ -59,5 +59,3 @@ jobs:
           MODULE_ID: ${{ matrix.module }}
         run: python _local_root/tools/ci.py run --module "$MODULE_ID"
 
-  pages:
-    uses: ./.github/workflows/pages.yml
