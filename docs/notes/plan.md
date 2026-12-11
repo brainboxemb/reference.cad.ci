@@ -2,8 +2,8 @@
 
 ## Next work
 
-1. Complete the remaining [CI-01 through CI-05 and CI-08 behavior](../dhf/specifications/ci.md#6-initial-implementation-scope) using the existing [consumer planner](../dhf/architecture/ci.md). Review the fixture scope and trusted authorization of durable policy changes before an integrated plan controls acceptance. Preserve consumer-owned documentation classification and task policies; do not add a competing planner.
-2. Bind execution to the verified consumer plan in an isolated consumer. Verify exact selected work, exclusions, failure outcomes, rejection of altered plans and unauthorized reductions of required scope, and one compatible setup before activating the hosted workflow.
+1. Extend the verified [common fixture implementation](../dhf/specifications/ci.md#6-initial-implementation-scope) using the existing [consumer planner and executor](../dhf/architecture/ci.md). Design and review an authorized durable policy-change route, trusted workflow/runtime boundary and push/manual execution semantics. Keep the conservative unchanged-target PR execution pilot isolated until these are verified.
+2. Preserve consumer-owned documentation classification and task policies. Use the existing exact comparison and optional change status/mode evidence; implement prerequisite, dependency and environment binding without a competing planner.
 3. Verify the distributed CI workflow in an isolated consumer, including actual GitHub completion and cancellation behavior. Keep the existing local Scenario suite as the fast test path.
 4. Implement product-specific build and verification interfaces for the library, CAD catalog and tool. Verify actual SolidCraft and tool execution in isolated fixtures.
 5. Implement independent BUILD, DOC and PAGES publication. Verify scope isolation, failed candidate handling and preservation of accepted outputs. Do not duplicate source documentation.
