@@ -30,11 +30,18 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn("needs", workflow["jobs"]["build"])
         self.assertEqual({"contents": "read"}, workflow["permissions"])
         self.assertNotIn("permissions", workflow["jobs"]["build"])
-        for name in ("publish", "deploy"):
-            gate = workflow["jobs"][name]["if"]
-            self.assertIn("github.event_name != 'pull_request'", gate)
-            self.assertIn("github.ref == 'refs/heads/main'", gate)
-        self.assertEqual("build", workflow["jobs"]["publish"]["needs"])
+        self.assertEqual({"build", "publish"}, set(workflow["jobs"]))
+        publish = workflow["jobs"]["publish"]
+        self.assertIn("github.event_name != 'pull_request'", publish["if"])
+        self.assertIn("github.ref == 'refs/heads/main'", publish["if"])
+        self.assertEqual("build", publish["needs"])
+        self.assertEqual({"contents": "write"}, publish["permissions"])
+        actions = [step.get("uses", "") for job in workflow["jobs"].values()
+                   for step in job["steps"]]
+        self.assertFalse(any("deploy-pages" in action or "upload-pages-artifact" in action
+                             for action in actions))
+        self.assertTrue(any("upload-artifact" in action for action in actions))
+        self.assertTrue(any("download-artifact" in action for action in actions))
 
     def test_projection_routes_and_source_links(self):
         with tempfile.TemporaryDirectory() as tmp:
