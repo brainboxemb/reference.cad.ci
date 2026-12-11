@@ -1,71 +1,21 @@
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>CAD CI Reference – Working notes</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/notes/</link><description>Recent content in Working notes on CAD CI Reference</description><generator>Hugo -- gohugo.io</generator><language>en</language><atom:link href="https://brainboxemb.github.io/reference.cad.ci/docs/notes/index.xml" rel="self" type="application/rss+xml"/><item><title>Current status and development plan</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/notes/plan/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/notes/plan/</guid><description>
-&lt;h2 data-hextra-search-id="current-baseline"&gt;Current baseline&lt;span class="hx:absolute hx:-mt-20" id="current-baseline"&gt;&lt;/span&gt;
-&lt;a href="#current-baseline" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Both reference repositories use issue-to-main PRs, independent local tooling and normal engineering terminology. The test repository selects a reference branch (default main) and resolves one exact revision per run. Product consumers will use published versioned snapshots.&lt;/p&gt;
-&lt;table&gt;
-&lt;thead&gt;
-&lt;tr&gt;
-&lt;th&gt;Component&lt;/th&gt;
-&lt;th&gt;Status&lt;/th&gt;
-&lt;/tr&gt;
-&lt;/thead&gt;
-&lt;tbody&gt;
-&lt;tr&gt;
-&lt;td&gt;Reference MAIN initial CI Build&lt;/td&gt;
-&lt;td&gt;Passed: &lt;a href="https://github.com/brainboxemb/reference.cad.ci/actions/runs/48585746922" target="_blank" rel="noopener"&gt;48585746922&lt;/a&gt;&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Independent tests against reference MAIN&lt;/td&gt;
-&lt;td&gt;Passed: &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48585830364" target="_blank" rel="noopener"&gt;48585830364&lt;/a&gt;&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Test repository MAIN&lt;/td&gt;
-&lt;td&gt;Initial merge complete; &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48586243567" target="_blank" rel="noopener"&gt;CI Build 48586243567&lt;/a&gt; exposed a historical PR association test failure; &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/pull/8" target="_blank" rel="noopener"&gt;test PR #8&lt;/a&gt; corrects the test&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;CI module discovery and library/tool fixtures&lt;/td&gt;
-&lt;td&gt;Implemented and tested&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;CAD fixture&lt;/td&gt;
-&lt;td&gt;Model source and expected geometry present; engine execution not tested&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Snapshot assembly and installation&lt;/td&gt;
-&lt;td&gt;Implemented and tested on unpublished candidates; no official release&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Merge and cleanup policy&lt;/td&gt;
-&lt;td&gt;Implemented with Unit Tests; live writes not enabled&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Run evidence&lt;/td&gt;
-&lt;td&gt;Automatic public metadata LOG active in the test repository; separate own CI and minimal fixture scopes verified (test PR #13). Detailed Job diagnostics remain artifacts.&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Hugo&lt;/td&gt;
-&lt;td&gt;Four scope fixtures built and checked; human documentation website not published&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;BUILD, DOC, PAGES publication&lt;/td&gt;
-&lt;td&gt;Architecture defined; complete publication not implemented&lt;/td&gt;
-&lt;/tr&gt;
-&lt;/tbody&gt;
-&lt;/table&gt;
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>CAD CI Reference – Working notes</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/notes/</link><description>Recent content in Working notes on CAD CI Reference</description><generator>Hugo -- gohugo.io</generator><language>en</language><atom:link href="https://brainboxemb.github.io/reference.cad.ci/docs/notes/index.xml" rel="self" type="application/rss+xml"/><item><title>Development plan</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/notes/plan/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/notes/plan/</guid><description>
 &lt;h2 data-hextra-search-id="next-work"&gt;Next work&lt;span class="hx:absolute hx:-mt-20" id="next-work"&gt;&lt;/span&gt;
 &lt;a href="#next-work" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;ol&gt;
-&lt;li&gt;Make documentation easy to read from the repository and publish the maintained documentation sources using the existing Hugo style. Keep source and rendered website in sync; avoid duplicated architecture text.&lt;/li&gt;
-&lt;li&gt;Verify LOG health and bounded recovery planning (#24); qualify trusted recovery separately.&lt;/li&gt;
-&lt;li&gt;Retain verified diagnostic references and separate performance summaries (#25); define explicit raw log retention policy. Consolidate consumer CI scheduling (#19) before adoption.&lt;/li&gt;
-&lt;li&gt;Complete BUILD, DOC and PAGES publication independently, then exercise actual CAD and tool adapters.&lt;/li&gt;
+&lt;li&gt;Extend the verified &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/specifications/ci/#6-initial-implementation-scope"&gt;common fixture implementation&lt;/a&gt; using the existing &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/ci/"&gt;consumer planner and executor&lt;/a&gt;. Use the verified read-only policy review and isolated Python approval-binding pilot; establish the independently authorized durable policy-change route. Extend the verified permanent-event fixture execution and actual hosted change-evidence check to a trusted consumer workflow/runtime boundary. Keep the conservative unchanged-target PR execution pilot isolated until these are verified.&lt;/li&gt;
+&lt;li&gt;Preserve consumer-owned documentation classification and task policies. Use the existing exact comparison and optional change status/mode evidence; use the verified common dependency order and downstream expansion through product-owned selectors; bind locked environments and platform selection without a competing planner.&lt;/li&gt;
+&lt;li&gt;Verify the distributed CI workflow in an isolated consumer, including actual GitHub completion and cancellation behavior; local watchdog and actual POSIX interruption tests do not establish hosted cancellation behavior. Consume the independently verified plan and completed evidence without treating receipt consistency as trusted acceptance. Keep the existing local Scenario suite as the fast test path.&lt;/li&gt;
+&lt;li&gt;Implement product-specific build and verification interfaces for the library, CAD catalog and tool. Verify actual SolidCraft and tool execution in isolated fixtures.&lt;/li&gt;
+&lt;li&gt;Implement independent BUILD, DOC and PAGES publication. Verify scope isolation, failed candidate handling and preservation of accepted outputs. Do not duplicate source documentation.&lt;/li&gt;
+&lt;li&gt;Establish the reviewed collector revision and current completed-run LOG behavior. Raw-log retention requires an explicit decision. Do not add historical scanning or recovery.&lt;/li&gt;
 &lt;li&gt;Publish the first tested versioned reference snapshot and implement the consumer update action.&lt;/li&gt;
-&lt;li&gt;Exercise live merge and cleanup in isolated fixtures; test exact-head cleanup, pagination and authorization. Adopt in product repositories only after successful Integration Tests.&lt;/li&gt;
+&lt;li&gt;Verify live merge and cleanup in isolated fixtures before production adoption.&lt;/li&gt;
 &lt;/ol&gt;
 &lt;h2 data-hextra-search-id="constraints"&gt;Constraints&lt;span class="hx:absolute hx:-mt-20" id="constraints"&gt;&lt;/span&gt;
-&lt;a href="#constraints" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Keep the lightweight reference development process distinct from integrated consumer policies. No direct source pushes to main. Preserve historical evidence and explicit owner-authorized integration. Known unresolved items include TEST authorization, effective configuration coverage, raw log retention, publication concurrency, and Hugo visual checks. Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification.&lt;/p&gt;
-&lt;p&gt;Earlier development decisions are preserved in &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/changes/"&gt;change history&lt;/a&gt; and &lt;a href="https://github.com/brainboxemb/reference.cad.ci/commits/main/" target="_blank" rel="noopener"&gt;Git history&lt;/a&gt;.&lt;/p&gt;
-&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc97c3f89f592394e08ff6f886e6319245d50aed/docs/notes/plan.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Handoff</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/notes/handoff/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/notes/handoff/</guid><description>
+&lt;a href="#constraints" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Use issue branches targeting main for reference development. Integrate only with exact-candidate tests and explicit owner authorization. The independent test repository selects a branch and resolves one exact revision per run. Product consumers use tested, published versions. No production adoption or new publication permissions until verified and approved.&lt;/p&gt;
+&lt;p&gt;See &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/ci/"&gt;CI architecture&lt;/a&gt;, &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/outputs/"&gt;output architecture&lt;/a&gt;, and &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/distribution/"&gt;distribution&lt;/a&gt; for the design. Previous decisions and Test Results remain in issues, PRs and &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/changes/"&gt;change records&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/1f042244d277c29716991b5ff8dcc4d5ebe3eb7e/docs/notes/plan.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Handoff</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/notes/handoff/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/notes/handoff/</guid><description>
 &lt;p&gt;I001 documentation baseline is on main. I002 issue #1 imports the existing SCPF modules and tests; read-only qualification is the first gate. Merge workflow is default-off. Cleanup is not enabled. Resolve gaps in the isolated test repository before integration. No production repositories changed. Test consumer: &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test" target="_blank" rel="noopener"&gt;https://github.com/brainboxemb/reference.cad.ci.test&lt;/a&gt;.&lt;/p&gt;
-&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc97c3f89f592394e08ff6f886e6319245d50aed/docs/notes/handoff.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Initial baseline audit — 2026-12-10</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/notes/baseline/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/notes/baseline/</guid><description>
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/1f042244d277c29716991b5ff8dcc4d5ebe3eb7e/docs/notes/handoff.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Initial baseline audit — 2026-12-10</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/notes/baseline/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/notes/baseline/</guid><description>
 &lt;table&gt;
 &lt;thead&gt;
 &lt;tr&gt;
@@ -137,4 +87,4 @@
 &lt;/ul&gt;
 &lt;p&gt;SCPF and template have same module structure; merge and cleanup ownership is already separate. Legacy catalog and SCPF cleanup workflow blob b0784c4bf4faad51c76fbc2ff7ecf87faa3296d4 is identical. Catalog CSS directory equals legacy catalog. SCPF and CBPF differ. Remote has no site or independent merge/cleanup workflows; CBPF uses separate current/history/shared site. SCPF has inline shell programs in existing workflows; do not copy them blindly. SCPF cleanup service deletes by name without binding exact head; qualify fixes before enabling. These are inspection findings, not complete audits.&lt;/p&gt;
 &lt;p&gt;Shared authorities: &lt;a href="https://github.com/brainboxemb/brainboxemb.meta" target="_blank" rel="noopener"&gt;portfolio meta&lt;/a&gt;, &lt;a href="https://github.com/brainboxemb/meta.cad.solidcraft" target="_blank" rel="noopener"&gt;CAD meta&lt;/a&gt;. Reconcile their light/integrated model and template-first policy. User requests common behavior for three active consumers; do not modify those repositories until reference and applicable templates qualify.&lt;/p&gt;
-&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/bc97c3f89f592394e08ff6f886e6319245d50aed/docs/notes/baseline.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/1f042244d277c29716991b5ff8dcc4d5ebe3eb7e/docs/notes/baseline.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
