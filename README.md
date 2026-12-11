@@ -2,7 +2,7 @@
 
 Reusable CI infrastructure for CAD libraries, model catalogs and tools.
 
-**Status:** MAIN contains the initial working reference implementation. The [MAIN CI Build](https://github.com/brainboxemb/reference.cad.ci/actions/runs/48585746922) and [independent Integration Tests](https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48585830364) passed for the initial MAIN baseline. Live GitHub lifecycle operations and product adoption are not yet complete.
+**Status:** MAIN contains the shared fixture planner/executor and verified common change, dependency, profile and runner-input helpers. See the [CI requirements and verification scope](docs/dhf/specifications/ci.md#6-initial-implementation-scope) for evidence and remaining product integration. Controlled hosted consumer success, failure and supersession have been verified; general distributed workflow activation, locked product execution and production adoption remain open.
 
 ## Start here
 
@@ -16,7 +16,7 @@ Reusable CI infrastructure for CAD libraries, model catalogs and tools.
 | [Current status and plan](docs/notes/plan.md) | Implemented features, open work and next steps |
 | [Test repository](https://github.com/brainboxemb/reference.cad.ci.test) | Independent Integration Tests |
 
-Read the system architecture before module implementation details. The Markdown documentation is available directly on GitHub. Hugo is currently tested as a local build fixture; a published documentation website is not yet available.
+Read the system architecture before module implementation details. The Markdown documentation is available directly on GitHub and the [reference documentation website](https://brainboxemb.github.io/reference.cad.ci/). The website is generated independently from MAIN; it is not a product release.
 
 ## Source modules
 
@@ -31,4 +31,4 @@ Read the system architecture before module implementation details. The Markdown 
 
 The reference itself uses [independent local tooling](_local_root/README.md) and issue-to-main PRs. [Consumer workflows](workflows/) are distributed separately. [AGENTS.md](AGENTS.md) is the engineering agent entrypoint.
 
-Target repositories: CAD catalog, CBPF library and remote tool. Adopt through tested, published versioned snapshots; no production adoption has occurred.
+Target repositories: CBPF library, CAD catalog, Forge Runtime, Forge Remote and CBPF Remote. Adopt through tested, published versioned snapshots; no production adoption has occurred.

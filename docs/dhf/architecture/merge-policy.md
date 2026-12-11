@@ -2,7 +2,7 @@
 
 ## Reference-local development
 
-The owner selected the lightweight MAIN-based model for `reference.cad.ci` and `reference.cad.ci.test` on 2026-12-10. Issue branches target main directly; require successful PR Checks for the exact candidate and explicit owner-authorized squash merge through the GitHub PR gate. No direct source pushes or automatic merge fallback. Existing dev/exp refs are retained for controlled tests. Until reference-local merge automation is tested, the ordinary owner-approved GitHub PR integration is the intended process, not the distributed `/merge` mechanism.
+The owner selected the lightweight MAIN-based model for `reference.cad.ci` and `reference.cad.ci.test` on 2026-12-10 and clarified standing authorization on 2026-12-11. Issue branches target MAIN directly. An agent may squash-integrate verified in-scope changes through the ordinary GitHub PR gate without requesting separate permission per PR. Require successful exact-candidate PR Checks and applicable independent acceptance, then verify permanent MAIN. No DEV development lane, direct source pushes or fallback around a rejected PR gate. EXP may be used for controlled sanity tests. This authorization concerns local engineering work only; it does not activate a new automatic merge workflow or extend to distributed consumer `/merge` authority.
 
 ## Distributed consumer policy
 

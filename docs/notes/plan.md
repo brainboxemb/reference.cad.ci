@@ -13,6 +13,6 @@
 
 ## Constraints
 
-Use issue branches targeting main for reference development. Integrate only with exact-candidate tests and explicit owner authorization. The independent test repository selects a branch and resolves one exact revision per run. Product consumers use tested, published versions. No production adoption or new publication permissions until verified and approved.
+Use issue branches targeting MAIN for reference development. Squash-integrate verified in-scope changes under the standing owner authorization in AGENTS.md; verify permanent MAIN. No DEV development lane. The independent test repository selects a branch and resolves one exact revision per run. Product consumers use tested, published versions. No production adoption or new publication permissions until verified and approved.
 
 See [CI architecture](../dhf/architecture/ci.md), [output architecture](../dhf/architecture/outputs.md), and [distribution](../dhf/architecture/distribution.md) for the design. Previous decisions and Test Results remain in issues, PRs and [change records](../dhf/changes/README.md).
