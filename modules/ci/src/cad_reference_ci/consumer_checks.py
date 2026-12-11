@@ -1,12 +1,18 @@
 """Execute an independently verified consumer selection on one isolated runner."""
 
 import hashlib
+import json
+import math
+import re
 import subprocess
 from time import perf_counter
 
 from . import changes, jobs, project_checks, runner
 from .items import select
 from .roots import ConfigError, contained, relative
+
+
+_MAX_RECORD_BYTES = 16 * 1024 * 1024
 
 
 def resolve_execution(root, roots, modules, module_plan, host_plan):
@@ -50,18 +56,10 @@ def execute(root, plan, policy, output):
         prerequisites[subject] = row["requires"]
 
     dependencies = tuple(execution["dependencies"])
-    decisions = [
-        ("module", row["subject"].removeprefix("module:"), row["selected"], row["reason"])
-        for row in plan["modules"]["decisions"]
-    ] + [
-        ("project", row["project"], row["selected"], row["reason"])
-        for row in plan["host_checks"]["decisions"]
-    ]
+    decisions = _decisions(plan)
     if list(work) != [_subject(kind, ident) for kind, ident, selected, _ in decisions if selected]:
         raise ConfigError("verified selection does not match executable owners")
-    identity = {"source_sha": plan["source"]["checkout_sha"],
-                "plan_sha256": plan["plan_sha256"],
-                "policy_target_sha": policy["target_sha"]}
+    identity = _identity(plan, policy)
     _require_identity(root, plan)
     output.mkdir(parents=True, exist_ok=False)
     records = {}
@@ -86,7 +84,7 @@ def execute(root, plan, policy, output):
             cwd, source, tests = work[subject]
             outcome = _invoke(runner.execute_python_tests, source, tests, cwd=cwd)
             _require_identity(root, plan)
-        receipt_path = f"checks/{kind}/{ident}/result.json"
+        receipt_path = _receipt_path(kind, ident)
         _write_record(output, records, receipt_path, {
             "schema": 1, "kind": "consumer-check-result", **identity,
             "subject": subject, "selected": selected, "selection_reason": reason,
@@ -104,10 +102,171 @@ def execute(root, plan, policy, output):
         "conclusion": "failure" if failed else "success",
         "selected_count": len(work), "checks": results,
         "setup_receipt": "setup.json",
+        "evidence": _evidence(records),
         "elapsed_seconds": perf_counter() - started,
     }
     jobs.write_new(output / "consumer-result.json", result)
     return result
+
+
+def verify_result(root, plan, policy, output):
+    """Check completed producer records against an independently verified plan."""
+    if output.is_symlink() or output.resolve().is_relative_to(root.resolve()):
+        raise ConfigError("consumer evidence must be outside the checkout")
+    output = output.resolve()
+    result, summary = _read_record(output, "consumer-result.json")
+    decisions = _decisions(plan)
+    names = {"consumer-plan.json", "policy.json", "setup.json"}
+    names.update(_receipt_path(kind, ident) for kind, ident, _, _ in decisions)
+    evidence = result.get("evidence")
+    if not isinstance(evidence, dict) or set(evidence) != names:
+        raise ConfigError("invalid consumer evidence inventory")
+    records = {}
+    for name, row in evidence.items():
+        if (not isinstance(row, dict) or set(row) != {"bytes", "sha256"}
+                or type(row["bytes"]) is not int or not 0 < row["bytes"] <= _MAX_RECORD_BYTES
+                or not isinstance(row["sha256"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", row["sha256"])):
+            raise ConfigError(f"invalid consumer evidence identity: {name}")
+        records[name] = (row["bytes"], row["sha256"])
+    _require_records(output, {**records, "consumer-result.json": summary})
+    _require_record(_read_checked(output, records, "consumer-plan.json"), plan)
+    _require_record(_read_checked(output, records, "policy.json"), policy)
+
+    identity = _identity(plan, policy)
+    execution = plan["execution"]
+    setup = _read_checked(output, records, "setup.json")
+    setup_outcome = _validated_outcome(
+        setup, None if execution["dependencies"] else
+        _not_run("skipped", "NO_MODULE_DEPENDENCIES"))
+    _require_record(setup, {"schema": 1, "kind": "consumer-setup-result", **identity,
+                            "dependencies": execution["dependencies"], **setup_outcome})
+    required = {row["subject"]: row["requires"] for row in execution["checks"]}
+    checks = []
+    elapsed = setup_outcome["elapsed_seconds"]
+    for kind, ident, selected, reason in decisions:
+        subject = _subject(kind, ident)
+        name = _receipt_path(kind, ident)
+        row = _read_checked(output, records, name)
+        expected = None
+        if not selected:
+            expected = _not_run("skipped", "NOT_SELECTED")
+        elif "module-setup" in required[subject] and setup_outcome["status"] == "failure":
+            expected = _not_run("blocked", "MODULE_SETUP_FAILED")
+        outcome = _validated_outcome(row, expected)
+        _require_record(row, {"schema": 1, "kind": "consumer-check-result", **identity,
+                              "subject": subject, "selected": selected,
+                              "selection_reason": reason, **outcome})
+        checks.append({"subject": subject, "status": outcome["status"], "receipt": name})
+        elapsed += outcome["elapsed_seconds"]
+    failed = setup_outcome["status"] == "failure" or any(
+        row["status"] not in ("success", "skipped") for row in checks)
+    duration = result.get("elapsed_seconds")
+    if not _valid_duration(duration) or duration < elapsed:
+        raise ConfigError("invalid consumer aggregate duration")
+    _require_record(result, {
+        "schema": 1, "kind": "consumer-result", **identity,
+        "conclusion": "failure" if failed else "success",
+        "selected_count": len(required), "checks": checks,
+        "setup_receipt": "setup.json", "evidence": evidence,
+        "elapsed_seconds": duration,
+    })
+    return result
+
+
+def _decisions(plan):
+    return [
+        ("module", row["subject"].removeprefix("module:"), row["selected"], row["reason"])
+        for row in plan["modules"]["decisions"]
+    ] + [
+        ("project", row["project"], row["selected"], row["reason"])
+        for row in plan["host_checks"]["decisions"]
+    ]
+
+
+def _identity(plan, policy):
+    return {"source_sha": plan["source"]["checkout_sha"],
+            "plan_sha256": plan["plan_sha256"],
+            "policy_target_sha": policy["target_sha"]}
+
+
+def _receipt_path(kind, ident):
+    return f"checks/{kind}/{ident}/result.json"
+
+
+def _evidence(records):
+    return {name: {"bytes": size, "sha256": digest}
+            for name, (size, digest) in sorted(records.items())}
+
+
+def _read_record(output, name):
+    path = contained(output, relative(name))
+    try:
+        if not path.is_file():
+            raise ConfigError(f"missing consumer evidence file: {name}")
+        with path.open("rb") as stream:
+            raw = stream.read(_MAX_RECORD_BYTES + 1)
+        if len(raw) > _MAX_RECORD_BYTES:
+            raise ConfigError(f"consumer evidence exceeds size bound: {name}")
+        value = json.loads(raw, object_pairs_hook=_unique_keys)
+        if not isinstance(value, dict):
+            raise ConfigError(f"invalid consumer evidence object: {name}")
+    except ConfigError:
+        raise
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ConfigError(f"cannot read consumer evidence: {name}") from exc
+    return value, (len(raw), hashlib.sha256(raw).hexdigest())
+
+
+def _read_checked(output, records, name):
+    value, identity = _read_record(output, name)
+    if identity != records[name]:
+        raise ConfigError(f"consumer evidence changed: {name}")
+    return value
+
+
+def _unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ConfigError("duplicate consumer evidence field")
+        result[key] = value
+    return result
+
+
+def _require_record(actual, expected):
+    try:
+        equal = jobs.digest(actual) == jobs.digest(expected)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ConfigError("invalid consumer evidence fields") from exc
+    if not equal:
+        raise ConfigError("inconsistent consumer evidence")
+
+
+def _valid_duration(value):
+    try:
+        return type(value) in (int, float) and math.isfinite(value) and value >= 0
+    except OverflowError:
+        return False
+
+
+def _validated_outcome(row, expected):
+    outcome = {name: row.get(name) for name in
+               ("status", "exit_code", "result_reason", "elapsed_seconds")}
+    if not _valid_duration(outcome["elapsed_seconds"]):
+        raise ConfigError("invalid consumer outcome duration")
+    if expected is not None:
+        _require_record(outcome, expected)
+        return outcome
+    status, code, reason = (outcome["status"], outcome["exit_code"], outcome["result_reason"])
+    valid = ((status == "success" and type(code) is int and code == 0
+              and reason == "PROCESS_PASSED")
+             or (status == "failure" and type(code) is int and code != 0
+                 and reason == "PROCESS_FAILED")
+             or (status == "failure" and code is None and reason == "PROCESS_START_ERROR"))
+    if not valid:
+        raise ConfigError("invalid consumer process outcome")
+    return outcome
 
 
 def _check(root, subject, cwd, source, tests, *, requires=()):
@@ -144,8 +303,11 @@ def _require_records(output, records):
             raise ConfigError("consumer evidence inventory changed")
         for name, (size, digest) in records.items():
             path = contained(output, relative(name))
-            if (path.stat().st_size != size
-                    or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
+            if path.stat().st_size != size:
+                raise ConfigError(f"consumer evidence changed: {name}")
+            with path.open("rb") as stream:
+                content = stream.read(size + 1)
+            if len(content) != size or hashlib.sha256(content).hexdigest() != digest:
                 raise ConfigError(f"consumer evidence changed: {name}")
     except OSError as exc:
         raise ConfigError("cannot verify consumer evidence") from exc

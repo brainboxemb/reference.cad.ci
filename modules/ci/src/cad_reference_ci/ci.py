@@ -53,6 +53,16 @@ def run_consumer(root, plan, event_name, event, *, event_sha, repository_id,
     return consumer_checks.execute(root, plan, policy, output)
 
 
+def verify_consumer_result(root, plan, event_name, event, *, event_sha,
+                           repository_id, source_ref, output):
+    """Verify completed evidence without executing or authorizing product work."""
+    root = Path(root).resolve()
+    policy = verify_consumer_policy(
+        root, plan, event_name, event, event_sha=event_sha,
+        repository_id=repository_id, source_ref=source_ref)
+    return consumer_checks.verify_result(root, plan, policy, Path(output))
+
+
 def verify_consumer_policy(root, plan, event_name, event, *, event_sha,
                            repository_id, source_ref):
     """Allow isolated execution only when the exact target policy is unchanged."""
@@ -146,6 +156,8 @@ def main():
                          help="Compose an integrated consumer plan without running tests")
     actions.add_argument("--review-consumer-policy", action="store_true",
                          help="Inspect proposed durable PR policy changes without approval")
+    actions.add_argument("--verify-consumer-result", action="store_true",
+                         help="Verify completed isolated consumer evidence")
     actions.add_argument("--run-consumer", action="store_true",
                          help="Execute a retained isolated consumer PR plan")
     parser.add_argument("--draft-feedback", action="store_true",
@@ -192,6 +204,19 @@ def main():
         try:
             result = review_consumer_policy(args.root, _read_consumer_plan(args.request),
                                             **changes.hosted_inputs(os.environ))
+        except ConfigError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
+        return 0
+    if args.verify_consumer_result:
+        if (args.project is not None or args.id is not None or args.output is not None
+                or args.scope is not None or args.changed is not None
+                or args.request is None or args.evidence is None):
+            parser.error("--verify-consumer-result requires --request and --evidence only")
+        try:
+            result = verify_consumer_result(
+                args.root, _read_consumer_plan(args.request),
+                **changes.hosted_inputs(os.environ), output=args.evidence)
         except ConfigError as exc:
             parser.error(str(exc))
         print(json.dumps(result, indent=2))
