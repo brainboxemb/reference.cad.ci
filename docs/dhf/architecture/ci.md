@@ -33,6 +33,12 @@ The explicit Job entrypoint supports the test action. The same Python module als
 
 The reference has no Scenario-specific code. An independent test can use Python's `unittest.mock` to replace the external test process call. Ordered mock responses and expected calls belong to the Scenario, not the Job plan. The runner still resolves the real configuration, applies selection, executes the scheduler and writes task results. A failed test or a process-start error fails the task, but other independent selected tasks still run. The same process call is used for shared-module tests. Real-process tests remain separate from mocked-process tests.
 
+## Project host tests
+
+The entrypoint `python -m cad_reference_ci.ci --projects --scope test --evidence host-plan.json` runs the configured project host tests on one runner. The caller may supply `--changed` with repository-relative changed paths; without it, select all configured projects. The existing project planner selects work from the project roots and build.yml files, writes its plan before execution, and records the reason for each selection. Only selected projects run.
+
+Each project writes its existing host-tests.json under its own output directory. A test failure or process-start error fails that project but does not stop another independent project. The entrypoint returns failure if any selected project fails. An empty selection executes no tests. Invalid configuration or a changed source revision stops execution; it is not an ordinary test failure. This action runs host tests, not CAD builds.
+
 ## Reference repository and consumers
 
 The reference repository runs its source tests through its own [local CI module](../../../_local_root/README.md). Its documentation workflow is separate. Neither uses the distributed consumer CI to qualify its own source.

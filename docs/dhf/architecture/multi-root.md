@@ -33,3 +33,5 @@ roots:
 A root-local change selects its project; shared configuration, infrastructure or unknown path changes select all. Full permanent qualification selects all unless an explicitly qualified reuse rule applies. Isolate durable output under build/<scope>/<project>/; single-root repositories retain build/<scope>/. Site routes are derived from scope and project without duplicating styles or publishing each root independently. A failed root must not overwrite previously accepted evidence or block collection of other independent results. Shared qualification rules determine aggregate acceptance.
 
 The candidate CI root planner is implemented in [modules/ci](../../../modules/ci/README.md). Local product execution, dependency-aware selection, parallel scheduling, durable build output and Hugo integration remain open; the fixture does not yet demonstrate real CAD execution.
+
+The [project host-test entrypoint](ci.md#project-host-tests) executes the selected host-test plan in one runner. The output directories and selection rules above apply to the actual batch results.

@@ -14,6 +14,6 @@ The [CI design](../../../docs/dhf/architecture/ci.md) defines the entrypoint, ex
 
 The shared-module path discovers all modules by default and installs their combined dependencies once. It attempts every selected module even after a test or process-start failure. The first failure is propagated after the tests finish. The explicit Job path writes separate task results and an aggregate conclusion. Both use the same test process call. Configuration and source validation errors are not treated as ordinary test failures.
 
-The project host-check entrypoint retains its existing plan and result files. CAD builds and publication are outside the current CI module.
+The project host-check entrypoint resolves the plan, records its evidence and runs the selected projects on one runner. It retains the existing plan and per-project result formats. An ordinary process failure does not stop independent projects. CAD builds and publication are outside the current CI module.
 
 [Unit Tests](../tests/) verify discovery, selection, the entrypoint, process failures and result recording.
