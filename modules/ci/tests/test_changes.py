@@ -1,0 +1,48 @@
+"""Unit Tests for exact source comparison and invalid Git responses."""
+
+from pathlib import Path
+import subprocess
+import unittest
+from unittest.mock import patch
+
+from cad_reference_ci import changes
+from cad_reference_ci.roots import ConfigError
+
+
+class ChangeEvidenceTests(unittest.TestCase):
+    def test_invalid_changed_path_inventory(self):
+        for output in (b"partial.py", b"../outside.py\0", b"\xff\0",
+                       b"\0", b"/absolute.py\0"):
+            with self.subTest(output=output), self.assertRaises(ConfigError):
+                changes._paths(output)
+
+    def test_nul_separated_paths_preserve_spaces_and_order(self):
+        self.assertEqual(["a file.py", "docs/note.md", "z.py"],
+                         changes._paths(b"z.py\0a file.py\0docs/note.md\0"))
+        self.assertEqual([], changes._paths(b""))
+
+    def test_failed_diff_does_not_report_empty_paths(self):
+        result = {"changed_paths": None}
+        with patch.object(changes, "_git", side_effect=subprocess.CalledProcessError(128, "git")):
+            changes._compare(Path("."), result, "a" * 40, "b" * 40, "PUSH_ANCESTOR")
+        self.assertEqual({
+            "changed_paths": None, "comparison_base": "a" * 40,
+            "comparison_head": "b" * 40, "comparison_reason": "DIFF_UNAVAILABLE",
+        }, result)
+
+    def test_checkout_change_rejected(self):
+        event = {"repository": {"id": 1}, "ref": "dev"}
+        with patch.object(changes, "_checkout", side_effect=["a" * 40, "b" * 40]), \
+                patch.object(changes, "_git", return_value=b""):
+            with self.assertRaisesRegex(ConfigError, "checkout changed"):
+                changes.resolve(Path("."), "workflow_dispatch", event,
+                                event_sha="a" * 40, repository_id=1,
+                                source_ref="refs/heads/dev")
+
+    def test_invalid_event_rejected_before_git(self):
+        with patch.object(changes, "_git") as git:
+            with self.assertRaises(ConfigError):
+                changes.resolve(Path("."), "push", {"repository": {"id": 2}},
+                                event_sha="a" * 40, repository_id=1,
+                                source_ref="refs/heads/dev")
+            git.assert_not_called()

@@ -5,8 +5,14 @@ import json
 from pathlib import Path
 from time import perf_counter
 
-from . import jobs, module_checks, project_checks
+from . import changes, jobs, module_checks, project_checks
 from .roots import ConfigError
+
+
+def plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref):
+    """Read exact event and changed-path evidence without executing product work."""
+    return changes.resolve(Path(root), event_name, event, event_sha=event_sha,
+                           repository_id=repository_id, source_ref=source_ref)
 
 
 def run_job(root, project, job_id, request, output):

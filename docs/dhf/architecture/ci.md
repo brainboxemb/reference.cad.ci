@@ -35,6 +35,23 @@ The explicit Job entrypoint supports the test action. The same Python module als
 
 The reference has no Scenario-specific code. An independent test can use Python's `unittest.mock` to replace the external test process call. Ordered mock responses and expected calls belong to the Scenario, not the Job plan. The runner still resolves the real configuration, applies selection, executes the scheduler and writes task results. A failed test or a process-start error fails the task, but other independent selected tasks still run. The same process call is used for shared-module tests. Real-process tests remain separate from mocked-process tests.
 
+## Event and change evidence
+
+The first planning slice is a read-only source comparison, callable as `cad_reference_ci.ci.plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref)`. The caller supplies GitHub event metadata and the expected repository ID from the trusted workflow context; the event payload is not a configuration file. This function does not authorize a branch route, run a test, publish a result or select a product profile.
+
+The CI module validates the checkout SHA, repository ID, branch names and event-specific source identities before deriving changed paths. The normalized result records the event/action, repository and source repository IDs, source and target branch, PR draft state, event SHA, tested checkout SHA, comparison base/head, paths and reason. Only these allowlisted values are retained; the original event is not returned. Compare against Git objects in the requested repository root, not against a moving branch. The root must be a Git checkout root.
+
+| Input | Comparison |
+| --- | --- |
+| PR with head checkout | Verify the exact event head; use the unique merge base of the declared PR base and tested head, then diff that merge base against the head. |
+| PR with synthetic merge checkout | Verify the event SHA and the exact two ordered parents (base, head), then compare the base to the tested merge commit. |
+| Push | Verify event ref and after SHA match the expected ref and checkout. Compare before to after only if before is a valid, available ancestor. |
+| Manual branch dispatch | Verify exact checkout and matching branch ref. No comparison supplied; report unavailable paths. |
+
+A malformed identity, unsupported event, repository mismatch or inconsistent PR merge checkout is rejected. Missing comparison history, ambiguous merge base, non-ancestor push or a failed diff produces `changed_paths: null`, with a reason; a verified empty diff produces `[]`. Use NUL-separated paths with rename detection disabled so removed/added paths and deletions remain visible. Invalid/unrepresentable repository-relative paths are rejected rather than silently omitted. Verify that HEAD did not change during resolution. No network fetch, process execution other than Git, output writes or product setup is permitted.
+
+Complete PR comparison is the baseline. Draft incremental selection and whether a Markdown-only change may skip product tests belong to the subsequent scope/policy step; do not make a universal documentation classifier. Route validation, dirty-tree/configuration validation for actual execution, and required-scope selection remain separate gates. The existing explicit host-test and Job interfaces and their evidence formats are unchanged.
+
 ## Project host tests
 
 The entrypoint `python -m cad_reference_ci.ci --projects --scope test --evidence host-plan.json` runs the configured project host tests on one runner. The caller may supply `--changed` with repository-relative changed paths; without it, select all configured projects. The existing project planner selects work from the project roots and build.yml files, writes its plan before execution, and records the reason for each selection. Only selected projects run. A single-root consumer with an explicit profile uses the same planner, with project ID `default`; it does not read a parent ci.yml. A root without a profile retains legacy behavior and is not selected for product host tests.
