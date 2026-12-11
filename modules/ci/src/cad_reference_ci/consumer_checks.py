@@ -1,11 +1,12 @@
 """Execute an independently verified consumer selection on one isolated runner."""
 
+import hashlib
 import subprocess
 from time import perf_counter
 
 from . import changes, jobs, project_checks, runner
 from .items import discover_modules, select
-from .roots import ConfigError, contained, load_roots
+from .roots import ConfigError, contained, load_roots, relative
 
 
 def execute(root, plan, policy, output):
@@ -45,11 +46,12 @@ def execute(root, plan, policy, output):
                 "policy_target_sha": policy["target_sha"]}
     _require_identity(root, plan)
     output.mkdir(parents=True, exist_ok=False)
-    jobs.write_new(output / "consumer-plan.json", plan)
-    jobs.write_new(output / "policy.json", policy)
+    records = {}
+    _write_record(output, records, "consumer-plan.json", plan)
+    _write_record(output, records, "policy.json", policy)
     setup = _setup(dependencies)
     _require_identity(root, plan)
-    jobs.write_new(output / "setup.json", {
+    _write_record(output, records, "setup.json", {
         "schema": 1, "kind": "consumer-setup-result", **identity,
         "dependencies": list(dependencies), **setup,
     })
@@ -68,7 +70,7 @@ def execute(root, plan, policy, output):
             outcome = _invoke(runner.execute_python_tests, source, tests, cwd=cwd)
             _require_identity(root, plan)
         receipt_path = f"checks/{kind}/{ident}/result.json"
-        jobs.write_new(output / receipt_path, {
+        _write_record(output, records, receipt_path, {
             "schema": 1, "kind": "consumer-check-result", **identity,
             "subject": subject, "selected": selected, "selection_reason": reason,
             **outcome,
@@ -77,6 +79,7 @@ def execute(root, plan, policy, output):
                         "receipt": receipt_path})
 
     _require_identity(root, plan)
+    _require_records(output, records)
     failed = setup["status"] == "failure" or any(
         result["status"] not in ("success", "skipped") for result in results)
     result = {
@@ -88,6 +91,37 @@ def execute(root, plan, policy, output):
     }
     jobs.write_new(output / "consumer-result.json", result)
     return result
+
+
+def _write_record(output, records, name, data):
+    if output.resolve() != output or not output.is_dir():
+        raise ConfigError("consumer evidence directory changed")
+    path = contained(output, relative(name))
+    jobs.write_new(path, data)
+    content = path.read_bytes()
+    records[name] = (len(content), hashlib.sha256(content).hexdigest())
+
+
+def _require_records(output, records):
+    """Check that the previously written evidence is complete and unchanged."""
+    if output.resolve() != output or not output.is_dir():
+        raise ConfigError("consumer evidence directory changed")
+    try:
+        actual = set()
+        for path in output.rglob("*"):
+            if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                raise ConfigError("invalid consumer evidence file")
+            if path.is_file():
+                actual.add(path.relative_to(output).as_posix())
+        if actual != set(records):
+            raise ConfigError("consumer evidence inventory changed")
+        for name, (size, digest) in records.items():
+            path = contained(output, relative(name))
+            if (path.stat().st_size != size
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
+                raise ConfigError(f"consumer evidence changed: {name}")
+    except OSError as exc:
+        raise ConfigError("cannot verify consumer evidence") from exc
 
 
 def _require_identity(root, plan):
