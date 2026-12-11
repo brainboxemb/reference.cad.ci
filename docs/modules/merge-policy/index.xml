@@ -11,15 +11,15 @@
 &lt;/thead&gt;
 &lt;tbody&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/f34a5d791db8f2c9978262f2633e684040126b30/modules/merge-policy/src/cad_model_merge_policy/policy.py" target="_blank" rel="noopener"&gt;policy.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/fa803d6f927920c7772e9c3aa88915576e47dcdf/modules/merge-policy/src/cad_model_merge_policy/policy.py" target="_blank" rel="noopener"&gt;policy.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;Pure allowed branch pairs and merge method&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/f34a5d791db8f2c9978262f2633e684040126b30/modules/merge-policy/src/cad_model_merge_policy/resolution.py" target="_blank" rel="noopener"&gt;resolution.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/fa803d6f927920c7772e9c3aa88915576e47dcdf/modules/merge-policy/src/cad_model_merge_policy/resolution.py" target="_blank" rel="noopener"&gt;resolution.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;Parse reviewed resolution command and verify merge object&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
-&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/f34a5d791db8f2c9978262f2633e684040126b30/modules/merge-policy/src/cad_model_merge_policy/__main__.py" target="_blank" rel="noopener"&gt;&lt;strong&gt;main&lt;/strong&gt;.py&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/fa803d6f927920c7772e9c3aa88915576e47dcdf/modules/merge-policy/src/cad_model_merge_policy/__main__.py" target="_blank" rel="noopener"&gt;&lt;strong&gt;main&lt;/strong&gt;.py&lt;/a&gt;&lt;/td&gt;
 &lt;td&gt;CLI, actor validation, GitHub adapter and normal/resolved execution&lt;/td&gt;
 &lt;/tr&gt;
 &lt;/tbody&gt;
@@ -41,5 +41,5 @@ G --&amp;gt; L[Dispatch CI and cleanup]
 K --&amp;gt; L
 &lt;/pre&gt;
 &lt;/div&gt;&lt;h2 data-hextra-search-id="verification-and-gaps"&gt;Verification and gaps&lt;span class="hx:absolute hx:-mt-20" id="verification-and-gaps"&gt;&lt;/span&gt;
-&lt;a href="#verification-and-gaps" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/f34a5d791db8f2c9978262f2633e684040126b30/modules/merge-policy/tests/test_policy.py" target="_blank" rel="noopener"&gt;Policy tests&lt;/a&gt; exercise classification, CI selection, governance paths and resolution orchestration using mocks. &lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/f34a5d791db8f2c9978262f2633e684040126b30/modules/merge-policy/tests/test_resolution.py" target="_blank" rel="noopener"&gt;Resolution tests&lt;/a&gt; exercise parsing and merge object identity. These are unit-level checks; live acceptance is separate. The imported governance paths still refer to the SCPF layout; normal merge must be reviewed for same-repository head and exact base/qualification semantics. Cleanup dispatch currently targets a workflow not yet enabled here. Do not activate writes until these gaps are addressed and live acceptance passes.&lt;/p&gt;
-&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/f34a5d791db8f2c9978262f2633e684040126b30/modules/merge-policy/docs/architecture.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
+&lt;a href="#verification-and-gaps" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/fa803d6f927920c7772e9c3aa88915576e47dcdf/modules/merge-policy/tests/test_policy.py" target="_blank" rel="noopener"&gt;Policy tests&lt;/a&gt; exercise classification, CI selection, governance paths and resolution orchestration using mocks. &lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/fa803d6f927920c7772e9c3aa88915576e47dcdf/modules/merge-policy/tests/test_resolution.py" target="_blank" rel="noopener"&gt;Resolution tests&lt;/a&gt; exercise parsing and merge object identity. These are unit-level checks; live acceptance is separate. The imported governance paths still refer to the SCPF layout; normal merge must be reviewed for same-repository head and exact base/qualification semantics. Cleanup dispatch currently targets a workflow not yet enabled here. Do not activate writes until these gaps are addressed and live acceptance passes.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/fa803d6f927920c7772e9c3aa88915576e47dcdf/modules/merge-policy/docs/architecture.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
