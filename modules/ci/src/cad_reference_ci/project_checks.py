@@ -68,6 +68,21 @@ def resolve_required_plan(repo: Path, *, branch: str, scope: str, changed=None,
             "include": selected, "decisions": decisions}
 
 
+def required_owners(repo, roots, project_ids):
+    """Resolve the already selected host owners without reading work requests."""
+    projects = {project.id: project for project in roots.projects}
+    owners = {}
+    for ident in project_ids:
+        project = projects.get(ident)
+        if project is None or ident in owners:
+            raise ConfigError(f"invalid selected host owner: {ident}")
+        config = mapping(contained(repo, project.path) / "ci.yml")
+        if config.get("execution", {}).get("host_tests") is not True:
+            raise ConfigError(f"host tests are not enabled: {ident}")
+        owners[ident] = _host_owner(repo, project, config)
+    return owners
+
+
 def run_selected(repo: Path, scope: str, evidence_path: Path, changed=None):
     """Run the selected host tests on one checkout and retain the plan."""
     repo = repo.resolve()

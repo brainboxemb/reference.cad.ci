@@ -6,7 +6,7 @@ import os
 from pathlib import Path, PurePosixPath
 from time import perf_counter
 
-from . import changes, jobs, module_checks, project_checks
+from . import changes, consumer_checks, jobs, module_checks, project_checks
 from .items import classify_paths, discover_modules
 from .roots import ConfigError, contained, load_roots, mapping
 
@@ -38,6 +38,16 @@ def verify_consumer_plan(root, plan, event_name, event, *, event_sha,
     if actual != plan:
         raise ConfigError("consumer plan differs from exact event, source or configuration")
     return actual
+
+
+def run_consumer(root, plan, event_name, event, *, event_sha, repository_id,
+                 source_ref, output):
+    """Execute a retained PR plan only after independent policy verification."""
+    root, output = Path(root).resolve(), Path(output).resolve()
+    policy = verify_consumer_policy(
+        root, plan, event_name, event, event_sha=event_sha,
+        repository_id=repository_id, source_ref=source_ref)
+    return consumer_checks.execute(root, plan, policy, output)
 
 
 def verify_consumer_policy(root, plan, event_name, event, *, event_sha,

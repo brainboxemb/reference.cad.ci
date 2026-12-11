@@ -73,6 +73,16 @@ For this pilot, require unchanged committed root and project ci.yml files, the c
 
 This is deliberately conservative: even a legitimate durable configuration addition or comment change requires a separately reviewed policy-change path, not an ordinary pilot execution. The gate is not proof of test integrity, trusted workflow code, dependency provisioning or authorization to merge. The caller must be trusted; candidate Python must not be used as a security boundary in a privileged workflow. Push/manual policy and authorized changes remain open.
 
+## Isolated plan-bound execution
+
+The Python entrypoint `run_consumer(root, plan, event_name, event, *, event_sha, repository_id, source_ref, output)` executes a retained PR plan only after the unchanged-target policy gate. Use the existing module and project discovery to resolve the included owner IDs to their local source and test roots. Do not select work again from build.yml. Validate all selected roots and test-file presence before setup; the runner uses the existing unittest invocation. This is not a new task registry or scheduler.
+
+Require a fresh output directory outside the checkout. Retain the exact plan and policy verification receipt before product work. Install the selected shared modules' combined dependencies once (skip if none); ordinary fixture host tests require no shared-module setup. A setup failure blocks selected module checks, but independent host checks still run. Execute selected module checks then selected project host checks sequentially on one runner, with the module checkout root or product root as cwd. Excluded checks start no process. An ordinary failing subprocess or start error records failure and does not stop independent checks. Do not interpret absence of test files as passing tests.
+
+Retain a separate receipt for every selected or excluded owner, with subject, selection reason, status (success/failure/skipped/blocked), exit code or null, elapsed time, tested checkout SHA, plan digest and policy target SHA. Record setup separately. Recheck checkout and configuration identity around setup and selected processes; a source/configuration integrity error stops the batch without a completed summary. The final result references each receipt, counts selected checks, records aggregate conclusion and elapsed time. Only successful selected checks and skipped exclusions with no setup failure yield success; an empty selection explicitly records zero selected checks. Never overwrite an earlier run. Interruption before completion leaves partial receipts, not an accepted completed result.
+
+The isolated pilot is callable from Python, not wired to a hosted workflow. It does not prove a trusted workflow/runtime, complete test integrity or cancellation/LOG integration; no publication or merge authority follows from its result. The ordinary module, host and explicit Job interfaces are unchanged.
+
 ## Affected-scope ownership routing
 
 This initial fixture policy distinguishes known product ownership from a shared module test-only change. It is not a general documentation classifier or a CAD/Rust dependency resolver.

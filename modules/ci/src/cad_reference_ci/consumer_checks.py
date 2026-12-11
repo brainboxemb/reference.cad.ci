@@ -1,0 +1,120 @@
+"""Execute an independently verified consumer selection on one isolated runner."""
+
+import subprocess
+from time import perf_counter
+
+from . import changes, jobs, project_checks, runner
+from .items import discover_modules, select
+from .roots import ConfigError, contained, load_roots
+
+
+def execute(root, plan, policy, output):
+    """Run the selected owners, retaining results separately from the plan."""
+    root, output = root.resolve(), output.resolve()
+    if output.exists() or output.is_relative_to(root):
+        raise ConfigError("consumer output must be new and outside the checkout")
+    started = perf_counter()
+    roots = load_roots(root)
+    modules = select(discover_modules(root, roots),
+                     [row["module"] for row in plan["modules"]["include"]])
+    projects = project_checks.required_owners(
+        root, roots, [row["project"] for row in plan["host_checks"]["include"]])
+    work = {}
+    for module in modules:
+        source = contained(root, module.root.relative_to(root) / "src")
+        tests = contained(root, module.root.relative_to(root) / "tests")
+        if not source.is_dir() or not tests.is_dir() or not any(
+                path.is_file() for path in tests.rglob("test*.py")):
+            raise ConfigError(f"configured module source or tests missing: {module.id}")
+        work[("module", module.id)] = (root, source, tests)
+    for project, owner in projects.items():
+        work[("project", project)] = owner
+
+    dependencies = runner.selected_dependencies(modules)
+    decisions = [
+        ("module", row["subject"].removeprefix("module:"), row["selected"], row["reason"])
+        for row in plan["modules"]["decisions"]
+    ] + [
+        ("project", row["project"], row["selected"], row["reason"])
+        for row in plan["host_checks"]["decisions"]
+    ]
+    if set(work) != {(kind, ident) for kind, ident, selected, _ in decisions if selected}:
+        raise ConfigError("verified selection does not match executable owners")
+    identity = {"source_sha": plan["source"]["checkout_sha"],
+                "plan_sha256": plan["plan_sha256"],
+                "policy_target_sha": policy["target_sha"]}
+    _require_identity(root, plan)
+    output.mkdir(parents=True, exist_ok=False)
+    jobs.write_new(output / "consumer-plan.json", plan)
+    jobs.write_new(output / "policy.json", policy)
+    setup = _setup(dependencies)
+    _require_identity(root, plan)
+    jobs.write_new(output / "setup.json", {
+        "schema": 1, "kind": "consumer-setup-result", **identity,
+        "dependencies": list(dependencies), **setup,
+    })
+
+    results = []
+    for kind, ident, selected, reason in decisions:
+        subject = (f"module:{ident}" if kind == "module"
+                   else f"project:{ident}:host-tests")
+        if not selected:
+            outcome = _not_run("skipped", "NOT_SELECTED")
+        elif kind == "module" and setup["status"] == "failure":
+            outcome = _not_run("blocked", "MODULE_SETUP_FAILED")
+        else:
+            _require_identity(root, plan)
+            cwd, source, tests = work[(kind, ident)]
+            outcome = _invoke(runner.execute_python_tests, source, tests, cwd=cwd)
+            _require_identity(root, plan)
+        receipt_path = f"checks/{kind}/{ident}/result.json"
+        jobs.write_new(output / receipt_path, {
+            "schema": 1, "kind": "consumer-check-result", **identity,
+            "subject": subject, "selected": selected, "selection_reason": reason,
+            **outcome,
+        })
+        results.append({"subject": subject, "status": outcome["status"],
+                        "receipt": receipt_path})
+
+    _require_identity(root, plan)
+    failed = setup["status"] == "failure" or any(
+        result["status"] not in ("success", "skipped") for result in results)
+    result = {
+        "schema": 1, "kind": "consumer-result", **identity,
+        "conclusion": "failure" if failed else "success",
+        "selected_count": len(work), "checks": results,
+        "setup_receipt": "setup.json",
+        "elapsed_seconds": perf_counter() - started,
+    }
+    jobs.write_new(output / "consumer-result.json", result)
+    return result
+
+
+def _require_identity(root, plan):
+    changes.require_clean_checkout(root, plan["source"]["checkout_sha"])
+    changes.require_configuration(root, plan["configuration"])
+
+
+def _setup(dependencies):
+    if not dependencies:
+        return _not_run("skipped", "NO_MODULE_DEPENDENCIES")
+    return _invoke(runner.install_dependencies, dependencies)
+
+
+def _invoke(operation, *args, **kwargs):
+    started = perf_counter()
+    try:
+        operation(*args, **kwargs)
+    except subprocess.CalledProcessError as exc:
+        status, code, reason = "failure", exc.returncode, "PROCESS_FAILED"
+    except OSError:
+        status, code, reason = "failure", None, "PROCESS_START_ERROR"
+    else:
+        status, code, reason = "success", 0, "PROCESS_PASSED"
+    return {"status": status, "exit_code": code, "result_reason": reason,
+            "elapsed_seconds": perf_counter() - started}
+
+
+def _not_run(status, reason):
+    return {"status": status, "exit_code": None, "result_reason": reason,
+            "elapsed_seconds": 0.0}
