@@ -54,7 +54,7 @@ def classify_paths(repo, items, product_prefixes, changed):
     decisions = []
     for value in changed:
         path = relative(value)
-        owners = _matching_modules(items, path.as_posix())
+        owners = matching_modules(items, path.as_posix())
         test_descendant = any(path != prefix and path.is_relative_to(prefix)
                               for prefix in test_roots)
         if test_descendant and owners and all(item.impact == "self" for item in owners):
@@ -81,7 +81,7 @@ def select_affected(items, changed=None, *, product_owned=()):
     reasons = {item.id: "MODULE_UNCHANGED" for item in items}
     unowned = full_impact = False
     for path in paths:
-        owners = _matching_modules(items, path)
+        owners = matching_modules(items, path)
         if not owners and path not in known_product:
             unowned = True
         for item in owners:
@@ -97,6 +97,8 @@ def select_affected(items, changed=None, *, product_owned=()):
     return tuple(item for item in items if reasons[item.id] != "MODULE_UNCHANGED"), reasons
 
 
-def _matching_modules(items, path):
-    return [item for item in items
-            if any(fnmatchcase(path, pattern) for pattern in item.watch)]
+def matching_modules(items, path):
+    """Return direct watch matches in inventory order, without impact expansion."""
+    path = relative(path).as_posix()
+    return tuple(item for item in items
+                 if any(fnmatchcase(path, pattern) for pattern in item.watch))

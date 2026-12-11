@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 import unittest
 
-from cad_reference_ci.items import discover_modules, select, select_affected
+from cad_reference_ci.items import discover_modules, matching_modules, select, select_affected
 from cad_reference_ci.module_checks import plan
 from cad_reference_ci.ci import plan_modules, run_modules
 from cad_reference_ci.roots import ConfigError, load_roots
@@ -139,6 +139,20 @@ class ModuleChecks(unittest.TestCase):
             stream.write("watch: [../outside/**]\n")
         with self.assertRaises(ConfigError):
             plan_modules(self.repo, [])
+
+    def test_direct_watch_matching_does_not_expand_full_impact(self):
+        with (self.repo / "shared/a/ci.yml").open("a") as stream:
+            stream.write("impact: full\nwatch: [common/**]\n")
+        with (self.repo / "shared/b/ci.yml").open("a") as stream:
+            stream.write("watch: [common/**]\n")
+        modules = discover_modules(self.repo, load_roots(self.repo))
+        self.assertEqual((modules[0],), matching_modules(modules, "shared/a/tests/test_a.py"))
+        self.assertEqual(modules, matching_modules(modules, "common/nested/file.py"))
+        self.assertEqual((), matching_modules(modules, "Common/file.py"))
+        self.assertEqual((), matching_modules(modules, "unknown.py"))
+        for path in (None, "", "../outside", "/absolute", "common//file.py"):
+            with self.subTest(path=path), self.assertRaises(ConfigError):
+                matching_modules(modules, path)
 
     def test_explicit_known_product_paths_do_not_hide_watches(self):
         with (self.repo / "shared/b/ci.yml").open("a") as stream:
