@@ -1,34 +1,46 @@
-# Agent guidance — CAD CI Reference
+# Agent guidance — CI reference
 
-## Start work
-Check repository, branch, revision, owner-approved scope and live issues/PRs. Read README.md, docs/notes/plan.md and docs/dhf/README.md. Read only the applicable engineering authorities and skill instructions before editing.
-Shared guidance: [BrainboxEmb agent entrypoint](https://github.com/brainboxemb/brainboxemb.meta/blob/main/AGENTS.md) and [CAD agent entrypoint](https://github.com/brainboxemb/meta.cad.solidcraft/blob/main/AGENTS.md). Local constraints must not silently contradict shared rules; record conflicts with the owner.
+This repository owns the shared CI architecture, policy and implementation. The independent `reference.cad.ci.test` repository verifies the installed reference's behavior.
 
-## Task routing
-- CI/build: [CI architecture](docs/dhf/architecture/ci.md), [CI skill](.agents/skills/ci-change/SKILL.md).
-- Integration/cleanup: [merge and cleanup](docs/dhf/architecture/merge-policy.md).
-- Output/evidence: [output architecture](docs/dhf/architecture/outputs.md), [run evidence](docs/dhf/architecture/run-evidence.md), [configuration](docs/dhf/architecture/configuration.md).
-- Pages/Hugo: [publication](docs/dhf/architecture/publication.md), [style](docs/dhf/architecture/website.md).
-- Audits: [audit criteria](docs/dhf/verification/audit.md), [audit skill](.agents/skills/repository-audit/SKILL.md).
-- Documentation: [repository structure](docs/dhf/architecture/repository-structure.md).
+## Read before editing
 
-## Local constraints
-Use existing SCPF/catalog modules before proposing alternatives. Keep ci.yml declarative, build.yml focused, discovery in owner tooling and workflows orchestration-only. No new framework, workflow DSL, test framework or publication scheme. Document scope, impact and acceptance before nontrivial changes. Preserve independent workstreams, accepted evidence and source/publication branches. For this reference source repository, use the lightweight development model: issue branches target main directly, with successful exact-candidate CI and owner-authorized squash integration through the GitHub PR. Do not push source changes directly to main. The distributed consumer merge policy is separate and must retain integrated main/dev/exp behavior. Run the cheapest reliable tests first, then Integration Tests. Do not weaken tests or claim unexecuted tests. Report exact revision, evidence, timings, unresolved findings and blockers. Engineering text is English; chat follows the user language. Work through available gates in the current execution; never claim unattended work.
+Read [README](README.md), [current plan](docs/notes/plan.md) and the applicable documents below. Follow the [shared agent guidance](https://github.com/brainboxemb/brainboxemb.meta/blob/main/AGENTS.md) and [CAD guidance](https://github.com/brainboxemb/meta.cad.solidcraft/blob/main/AGENTS.md); raise conflicts with the owner.
 
-## Independent engineering work
-Work independently through a coherent sequence of development, verification, integration preparation and documentation tasks. Aim for substantial uninterrupted active work periods (approximately 30 minutes when the execution environment permits), rather than returning after every small edit or test. Recheck completed test runs, fix failures, and proceed to the next authorized gate without routine approval requests. Keep unrelated work on the backlog; stop at a genuine blocker, a required owner decision, a safety boundary or the actual execution limit. Report observed results and unresolved work, not assumed elapsed time or background activity. Use normal, precise engineering English in code, comments, configuration, commit messages, issues, pull requests and engineering documentation; prefer established technical terms and avoid invented jargon, promotional language and unnecessary abstractions. Use the user's language in conversation.
+| Work | Authority |
+| --- | --- |
+| CI and configuration | [CI architecture](docs/dhf/architecture/ci.md), [Jobs](docs/dhf/architecture/jobs.md), [configuration](docs/dhf/architecture/configuration.md), [CI skill](.agents/skills/ci-change/SKILL.md) |
+| Merge and cleanup | [Merge policy](docs/dhf/architecture/merge-policy.md) |
+| Outputs and LOG | [Outputs](docs/dhf/architecture/outputs.md), [LOG](docs/dhf/architecture/run-evidence.md), [publication](docs/dhf/architecture/publication.md) |
+| Distribution | [Distribution](docs/dhf/architecture/distribution.md) |
+| Pages | [Website](docs/dhf/architecture/website.md) |
+| Audit | [Audit criteria](docs/dhf/verification/audit.md), [audit skill](.agents/skills/repository-audit/SKILL.md) |
+| Documentation | [Documentation index](docs/README.md), [repository structure](docs/dhf/architecture/repository-structure.md) |
 
-## Repository development model
-The owner selected lightweight MAIN-based development for both reference repositories on 2026-12-10. Main is the source baseline for new work. Retain existing dev/exp refs for controlled experiments and acceptance scenarios; do not require promotion through them. Until independent reference-local merge automation is qualified, use the normal GitHub PR merge gate with explicit owner authorization. Consumer policy trials must not mutate reference source branches. Test the reference against any explicitly selected branch, default main, resolving one exact SHA per run. Product consumers use qualified, published versioned snapshots.
+## Development rules
 
-## Engineering terminology
-Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification. Reserve Qualification for formal qualification processes. Use these terms in new and updated engineering documentation, CI workflows, software and reports. Keep historical records and existing machine-readable interfaces unchanged unless explicitly migrating them.
+- Define the required behavior in the relevant architecture document and the inputs, expected results and verification method in the Test Plan before changing the implementation.
+- Use the top-level Python CI entrypoint and separate modules with clear Python interfaces. Standardize common CI behavior across consumer repositories; keep product-specific execution in the owning modules.
+- Use existing Python and unittest.mock facilities. Do not add a workflow language, mock framework, task registry or unnecessary configuration. Mock external dependencies, not the CI behavior being verified.
+- Keep GitHub Actions responsible for triggers, permissions, environment and concise entrypoint calls. No inline Python or shell programs. Keep LOG and output publication independent.
+- Implement only required behavior. Keep short related tests on one runner with one environment setup. Add runners only for a demonstrated performance, platform or isolation requirement.
 
-## CI performance baseline
-Keep short related tasks on one runner with one environment setup. Do not allocate a runner to every task, scenario, planning or verification phase. Split only when a measured benefit or an actual platform/resource/isolation requirement justifies it. Establish the minimal wall-time baseline before optimizing larger builds. Keep execution and verification logic in owned software, not inline Python, shell programs or long orchestration sequences in workflow YAML. Workflows declare triggers, permissions, environment and concise tool entrypoints. Independent output publication and LOG collection remain asynchronous.
+## Working practice
 
-## Local infrastructure ownership
-Keep reference-local software under `_local_root/modules/<owner>/src` and its tests under `_local_root/modules/<owner>/tests`. Do not distribute `_local_root` or use loose tools/checks/tests directories alongside the local modules. Consumer execution belongs to the installed reference copy in each fixture root, not the reference source checkout.
+- Check repository, branch, revision, approved scope and active issues/PRs before editing.
+- Work on issue branches targeting main; require successful exact-candidate PR Checks and explicit owner authorization for squash integration. No direct source pushes to main. Keep consumer main/dev/exp policy separate.
+- Run the cheapest reliable tests first, then independent Integration Tests. Use live workflows only to verify behavior that requires them. Preserve accepted evidence and existing data formats unless a migration is approved.
+- Continue through related authorized work and verification without stopping after every small change. Aim for approximately 30 minutes of active work when the environment permits. Stop at a genuine blocker, required decision or execution limit; report actual results, revisions, timings and remaining work. Never claim unattended work.
+- Use plain engineering English in repository content. Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification; reserve Qualification for formal qualification.
 
-## Current design and documentation
-State observable behavior in plain engineering English. Keep one current design per subject; module pages map the design to implementation rather than repeat it. Keep prior decisions and Test Results in change records or Git history, not appended to current design. Do not add historical LOG scanning, recovery or reporting without an explicit owner requirement. Current LOG acceptance concerns one completed attempt and its record.
+## Documentation
+
+Keep this file as standing instructions, not a development log. Maintain one current design per subject and one current Test Plan for each test scope. Put decisions, past results and implementation history in issues, change records or Test Reports. Do not duplicate design text in agent files or module guides.
+
+## Repository rules
+
+- Reuse existing SCPF/catalog modules where applicable. Keep `ci.yml` declarative and `build.yml` focused. Keep discovery and execution in the responsible Python modules.
+- Keep the consumer entrypoint in `modules/ci/src/cad_reference_ci/ci.py`. Do not put Scenario-specific code or expected results in the reference implementation.
+- Keep reference-local tooling in `_local_root/modules/<owner>/src` and its tests in `_local_root/modules/<owner>/tests`. Do not distribute `_local_root`.
+- Test any explicitly selected reference branch (default main). Resolve one exact SHA per run. Product consumers use tested, published versioned snapshots.
+- Keep source development and consumer lifecycle trials separate. Do not activate unverified write paths or modify production repositories without approval.
+- LOG records the current completed attempt. Do not add historical scanning, recovery or reporting without an explicit requirement.
