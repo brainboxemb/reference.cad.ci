@@ -5,33 +5,47 @@ import subprocess
 from time import perf_counter
 
 from . import changes, jobs, project_checks, runner
-from .items import discover_modules, select
-from .roots import ConfigError, contained, load_roots, relative
+from .items import select
+from .roots import ConfigError, contained, relative
+
+
+def resolve_execution(root, roots, modules, module_plan, host_plan):
+    """Describe the exact selected execution inputs without running anything."""
+    selected = select(modules, [row["module"] for row in module_plan["include"]])
+    projects = project_checks.required_owners(
+        root, roots, [row["project"] for row in host_plan["include"]])
+    checks = [
+        _check(root, f"module:{module.id}", root,
+               module.root / "src", module.root / "tests")
+        for module in selected
+    ]
+    checks.extend(_check(root, f"project:{ident}:host-tests", *owner)
+                  for ident, owner in projects.items())
+    return {"scheduler": "local", "fail_fast": False,
+            "dependencies": list(runner.selected_dependencies(selected)),
+            "checks": checks}
 
 
 def execute(root, plan, policy, output):
-    """Run the selected owners, retaining results separately from the plan."""
+    """Run the verified selected owners, retaining results separately from the plan."""
     root, output = root.resolve(), output.resolve()
     if output.exists() or output.is_relative_to(root):
         raise ConfigError("consumer output must be new and outside the checkout")
     started = perf_counter()
-    roots = load_roots(root)
-    modules = select(discover_modules(root, roots),
-                     [row["module"] for row in plan["modules"]["include"]])
-    projects = project_checks.required_owners(
-        root, roots, [row["project"] for row in plan["host_checks"]["include"]])
+    execution = plan["execution"]
     work = {}
-    for module in modules:
-        source = contained(root, module.root.relative_to(root) / "src")
-        tests = contained(root, module.root.relative_to(root) / "tests")
-        if not source.is_dir() or not tests.is_dir() or not any(
-                path.is_file() for path in tests.rglob("test*.py")):
-            raise ConfigError(f"configured module source or tests missing: {module.id}")
-        work[("module", module.id)] = (root, source, tests)
-    for project, owner in projects.items():
-        work[("project", project)] = owner
+    for row in execution["checks"]:
+        subject = row["subject"]
+        cwd = root if row["cwd"] == "." else contained(root, relative(row["cwd"]))
+        source = contained(root, relative(row["source"]))
+        tests = contained(root, relative(row["tests"]))
+        if (subject in work or not cwd.is_dir() or not source.is_dir()
+                or not tests.is_dir() or not any(
+                    path.is_file() for path in tests.rglob("test*.py"))):
+            raise ConfigError(f"configured source or tests missing or duplicated: {subject}")
+        work[subject] = (cwd, source, tests)
 
-    dependencies = runner.selected_dependencies(modules)
+    dependencies = tuple(execution["dependencies"])
     decisions = [
         ("module", row["subject"].removeprefix("module:"), row["selected"], row["reason"])
         for row in plan["modules"]["decisions"]
@@ -39,7 +53,7 @@ def execute(root, plan, policy, output):
         ("project", row["project"], row["selected"], row["reason"])
         for row in plan["host_checks"]["decisions"]
     ]
-    if set(work) != {(kind, ident) for kind, ident, selected, _ in decisions if selected}:
+    if list(work) != [_subject(kind, ident) for kind, ident, selected, _ in decisions if selected]:
         raise ConfigError("verified selection does not match executable owners")
     identity = {"source_sha": plan["source"]["checkout_sha"],
                 "plan_sha256": plan["plan_sha256"],
@@ -58,15 +72,14 @@ def execute(root, plan, policy, output):
 
     results = []
     for kind, ident, selected, reason in decisions:
-        subject = (f"module:{ident}" if kind == "module"
-                   else f"project:{ident}:host-tests")
+        subject = _subject(kind, ident)
         if not selected:
             outcome = _not_run("skipped", "NOT_SELECTED")
         elif kind == "module" and setup["status"] == "failure":
             outcome = _not_run("blocked", "MODULE_SETUP_FAILED")
         else:
             _require_identity(root, plan)
-            cwd, source, tests = work[(kind, ident)]
+            cwd, source, tests = work[subject]
             outcome = _invoke(runner.execute_python_tests, source, tests, cwd=cwd)
             _require_identity(root, plan)
         receipt_path = f"checks/{kind}/{ident}/result.json"
@@ -91,6 +104,16 @@ def execute(root, plan, policy, output):
     }
     jobs.write_new(output / "consumer-result.json", result)
     return result
+
+
+def _check(root, subject, cwd, source, tests):
+    return {"subject": subject, "cwd": cwd.relative_to(root).as_posix(),
+            "source": source.relative_to(root).as_posix(),
+            "tests": tests.relative_to(root).as_posix()}
+
+
+def _subject(kind, ident):
+    return f"module:{ident}" if kind == "module" else f"project:{ident}:host-tests"
 
 
 def _write_record(output, records, name, data):

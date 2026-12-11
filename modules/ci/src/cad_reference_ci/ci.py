@@ -281,6 +281,8 @@ def _consumer_plan(root, evidence):
             root, branch=evidence["source_branch"], scope=scope, changed=host_paths,
             roots=roots),
     }
+    result["execution"] = consumer_checks.resolve_execution(
+        root, roots, modules, result["modules"], result["host_checks"])
     changes.require_configuration(root, configuration)
     changes.require_clean_checkout(root, evidence["checkout_sha"])
     return {**result, "plan_sha256": jobs.digest(result)}

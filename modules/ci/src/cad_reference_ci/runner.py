@@ -4,6 +4,8 @@ import subprocess
 import sys
 import tomllib
 
+from .roots import ConfigError
+
 
 def execute(modules):
     install_dependencies(selected_dependencies(modules))
@@ -36,9 +38,17 @@ def execute_python_tests(source, tests, *, cwd=None, pattern=None):
 def selected_dependencies(modules):
     dependencies = []
     for module in modules:
-        with (module.root / "pyproject.toml").open("rb") as stream:
-            project = tomllib.load(stream)["project"]
-        dependencies.extend(project.get("dependencies", []))
+        try:
+            with (module.root / "pyproject.toml").open("rb") as stream:
+                project = tomllib.load(stream)["project"]
+            declared = project.get("dependencies", [])
+        except (OSError, KeyError, AttributeError, ValueError) as exc:
+            raise ConfigError(f"invalid Python dependency metadata: {module.id}") from exc
+        if not isinstance(declared, list) or not all(
+                isinstance(value, str) and value.strip() == value and value
+                and not value.startswith("-") for value in declared):
+            raise ConfigError(f"invalid Python dependency request: {module.id}")
+        dependencies.extend(declared)
     return tuple(dict.fromkeys(dependencies))
 
 
