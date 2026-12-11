@@ -34,6 +34,7 @@
   "modules/ci/src/cad_reference_ci/runner.py": "modules/ci/src/cad_reference_ci/runner.py",
   "modules/ci/tests/test_changes.py": "modules/ci/tests/test_changes.py",
   "modules/ci/tests/test_ci.py": "modules/ci/tests/test_ci.py",
+  "modules/ci/tests/test_dependencies.py": "modules/ci/tests/test_dependencies.py",
   "modules/ci/tests/test_jobs.py": "modules/ci/tests/test_jobs.py",
   "modules/ci/tests/test_module_checks.py": "modules/ci/tests/test_module_checks.py",
   "modules/ci/tests/test_project_checks.py": "modules/ci/tests/test_project_checks.py",
