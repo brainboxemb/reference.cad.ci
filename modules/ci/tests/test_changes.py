@@ -99,6 +99,14 @@ class ChangeEvidenceTests(unittest.TestCase):
             self.assertEqual({"eligible": False, "reason": "FIRST_PARENT_UNAVAILABLE"},
                              changes._regular_first_parent(Path("."), evidence))
 
+    def test_invalid_merge_requirement_rejected_before_git(self):
+        with patch.object(changes, "_git") as git:
+            with self.assertRaisesRegex(ConfigError, "invalid PR merge requirement"):
+                changes.resolve(Path("."), "push", {}, event_sha="a" * 40,
+                                repository_id=1, source_ref="refs/heads/dev",
+                                require_pr_merge="true")
+            git.assert_not_called()
+
     def test_invalid_tree_inventory(self):
         for output in (b"partial", b"100644 blob invalid\tci.yml\0",
                        b"100644 blob " + b"a" * 40 + b"\t../ci.yml\0"):
