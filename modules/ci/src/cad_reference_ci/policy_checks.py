@@ -2,7 +2,7 @@
 
 from pathlib import PurePosixPath
 
-from . import changes
+from . import changes, jobs
 from .roots import ConfigError, declared_layout, parse_mapping
 
 
@@ -26,6 +26,27 @@ def review(root, plan):
             "target_sha": source["target_sha"], "plan_sha256": plan["plan_sha256"],
             "unchanged": all(row["status"] == "unchanged" for row in rows),
             "paths": rows}
+
+
+def pr_receipt(report, *, draft, scope, approved_policy_sha256=None):
+    """Bind an externally approved review to a Ready full-scope PR."""
+    receipt = {"target_sha": report["target_sha"],
+               "plan_sha256": report["plan_sha256"],
+               "verified_paths": [row["path"] for row in report["paths"]]}
+    if report["unchanged"]:
+        if approved_policy_sha256 is not None:
+            raise ConfigError("policy approval is unnecessary for unchanged policy")
+        return receipt
+    if approved_policy_sha256 is None:
+        path = next(row["path"] for row in report["paths"]
+                    if row["status"] != "unchanged")
+        raise ConfigError(f"unapproved durable policy change: {path}")
+    if draft is not False or scope != "full":
+        raise ConfigError("policy approval requires a Ready full-scope PR")
+    if (not isinstance(approved_policy_sha256, str)
+            or approved_policy_sha256 != jobs.digest(report)):
+        raise ConfigError("policy approval does not match the exact review")
+    return {**receipt, "approved_policy_sha256": approved_policy_sha256}
 
 
 def permanent_receipt(root, plan):

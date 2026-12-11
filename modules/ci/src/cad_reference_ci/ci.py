@@ -44,29 +44,33 @@ def verify_consumer_plan(root, plan, event_name, event, *, event_sha,
 
 
 def run_consumer(root, plan, event_name, event, *, event_sha, repository_id,
-                 source_ref, output):
+                 source_ref, output, approved_policy_sha256=None):
     """Execute a retained plan only after independent policy verification."""
     root, output = Path(root).resolve(), Path(output).resolve()
     policy = verify_consumer_policy(
         root, plan, event_name, event, event_sha=event_sha,
-        repository_id=repository_id, source_ref=source_ref)
+        repository_id=repository_id, source_ref=source_ref,
+        approved_policy_sha256=approved_policy_sha256)
     return consumer_checks.execute(root, plan, policy, output)
 
 
 def verify_consumer_result(root, plan, event_name, event, *, event_sha,
-                           repository_id, source_ref, output):
+                           repository_id, source_ref, output, approved_policy_sha256=None):
     """Verify completed evidence without executing or authorizing product work."""
     root = Path(root).resolve()
     policy = verify_consumer_policy(
         root, plan, event_name, event, event_sha=event_sha,
-        repository_id=repository_id, source_ref=source_ref)
+        repository_id=repository_id, source_ref=source_ref,
+        approved_policy_sha256=approved_policy_sha256)
     return consumer_checks.verify_result(root, plan, policy, Path(output))
 
 
 def verify_consumer_policy(root, plan, event_name, event, *, event_sha,
-                           repository_id, source_ref):
+                           repository_id, source_ref, approved_policy_sha256=None):
     """Verify the applicable policy basis for isolated consumer execution."""
     if event_name in ("push", "workflow_dispatch"):
+        if approved_policy_sha256 is not None:
+            raise ConfigError("PR policy approval is not valid for a permanent event")
         root = Path(root).resolve()
         actual = verify_consumer_plan(
             root, plan, event_name, event, event_sha=event_sha,
@@ -78,11 +82,9 @@ def verify_consumer_policy(root, plan, event_name, event, *, event_sha,
     report = review_consumer_policy(
         root, plan, event_name, event, event_sha=event_sha,
         repository_id=repository_id, source_ref=source_ref)
-    for row in report["paths"]:
-        if row["status"] != "unchanged":
-            raise ConfigError(f"unapproved durable policy change: {row['path']}")
-    return {"target_sha": report["target_sha"], "plan_sha256": report["plan_sha256"],
-            "verified_paths": [row["path"] for row in report["paths"]]}
+    return policy_checks.pr_receipt(
+        report, draft=plan["source"]["draft"], scope=plan["scope"],
+        approved_policy_sha256=approved_policy_sha256)
 
 
 def review_consumer_policy(root, plan, event_name, event, *, event_sha,
