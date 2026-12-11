@@ -171,6 +171,8 @@ def main():
                          help="Verify completed isolated consumer evidence")
     actions.add_argument("--run-consumer", action="store_true",
                          help="Execute a retained isolated consumer plan")
+    actions.add_argument("--consumer", action="store_true",
+                         help="Plan and execute the isolated consumer from hosted inputs")
     parser.add_argument("--draft-feedback", action="store_true",
                         help="Also compare the previous head of a draft PR")
     parser.add_argument("--change-entries", action="store_true",
@@ -232,6 +234,19 @@ def main():
             parser.error(str(exc))
         print(json.dumps(result, indent=2))
         return 0
+    if args.consumer:
+        if (args.project is not None or args.id is not None
+                or args.request is not None or args.output is None
+                or any(value is not None for value in project_fields)):
+            parser.error("--consumer requires --output only")
+        try:
+            context = changes.hosted_inputs(os.environ)
+            plan = plan_consumer(args.root, **context)
+            result = run_consumer(args.root, plan, **context, output=args.output)
+        except ConfigError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
+        return int(result["conclusion"] != "success")
     if args.run_consumer:
         if (args.project is not None or args.id is not None
                 or args.request is None or args.output is None
