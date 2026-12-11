@@ -125,6 +125,8 @@ The read-only entrypoint `cad_reference_ci.ci.plan_modules(root, changed=None)` 
 
 Use the existing module-local `ci.yml`: a module watches its own directory and any declared repository-relative watch patterns; apply case-sensitive matching as in the CBPF module selector. Several explicitly matching watches may select several owners. Invalid watch paths and unknown explicit module IDs are rejected.
 
+A product-owned scope selector can use `items.matching_modules(items, path)` to obtain only directly matching module objects in inventory order. The repository-relative path is validated, and matching uses the same case-sensitive watch patterns as the common selector. No match returns an empty tuple; an impact-full match remains a single direct match rather than expanding the inventory. This permits CBPF Remote to retain its existing path exceptions, module test-only decisions, task ownership, branch-bound requests and platform policy while reusing the shared watch matcher. The common affected selector still expands full-impact or unowned changes as documented below. Source: `tool.rs.cbpf.remote` at `1af28dbe9619e48317f3bb0a771f774ce1a91bad`, `modules/ci/src/cbpf_remote_ci/config.py`.
+
 | Changed paths | Required module selection |
 | --- | --- |
 | Unavailable or explicit full (`None`) | All modules, FULL_REQUESTED |
