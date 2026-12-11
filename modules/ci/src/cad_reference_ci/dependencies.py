@@ -22,11 +22,32 @@ def prerequisite_order(needs, selected):
 def dependent_order(needs, changed):
     """Expand explicit impact seeds downstream, without adding upstream work."""
     graph, ordered = _validate(needs)
-    impacted = _selection(graph, changed)
-    for name in ordered:
-        if any(dependency in impacted for dependency in graph[name]):
-            impacted.add(name)
+    impacted = _expand_downstream(graph, ordered, _selection(graph, changed), set(graph))
     return tuple(name for name in ordered if name in impacted)
+
+
+def affected_selection(needs, selected, *, propagate=None, enabled=None):
+    """Expand owner-selected work over exported impact, in declaration order.
+
+    Direct selection does not imply propagation when explicit seeds are given.
+    Only enabled owners may be added automatically. Explicit selection is
+    preserved even for a disabled owner.
+    """
+    graph, ordered = _validate(needs)
+    direct = _selection(graph, selected)
+    seeds = set(direct) if propagate is None else _selection(graph, propagate)
+    if not seeds <= direct:
+        raise ConfigError("downstream impact seeds must be selected owners")
+    eligible = set(graph) if enabled is None else _selection(graph, enabled)
+    impacted = _expand_downstream(graph, ordered, seeds, eligible)
+    return tuple(name for name in graph if name in direct or name in impacted)
+
+
+def _expand_downstream(graph, ordered, seeds, enabled):
+    for name in ordered:
+        if name in enabled and any(dependency in seeds for dependency in graph[name]):
+            seeds.add(name)
+    return seeds
 
 
 def _validate(needs):
