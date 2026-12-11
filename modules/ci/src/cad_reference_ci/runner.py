@@ -36,6 +36,12 @@ def execute_python_tests(source, tests, *, cwd=None, pattern=None):
 
 
 def selected_dependencies(modules):
+    return resolve_dependencies(modules)[1]
+
+
+def resolve_dependencies(modules):
+    """Return each module's declared requirements and the combined request."""
+    requests = {}
     dependencies = []
     for module in modules:
         try:
@@ -48,8 +54,9 @@ def selected_dependencies(modules):
                 isinstance(value, str) and value.strip() == value and value
                 and not value.startswith("-") for value in declared):
             raise ConfigError(f"invalid Python dependency request: {module.id}")
+        requests[module.id] = tuple(dict.fromkeys(declared))
         dependencies.extend(declared)
-    return tuple(dict.fromkeys(dependencies))
+    return requests, tuple(dict.fromkeys(dependencies))
 
 
 def install_dependencies(dependencies):

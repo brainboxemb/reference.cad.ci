@@ -14,15 +14,17 @@ def resolve_execution(root, roots, modules, module_plan, host_plan):
     selected = select(modules, [row["module"] for row in module_plan["include"]])
     projects = project_checks.required_owners(
         root, roots, [row["project"] for row in host_plan["include"]])
+    requests, dependencies = runner.resolve_dependencies(selected)
     checks = [
         _check(root, f"module:{module.id}", root,
-               module.root / "src", module.root / "tests")
+               module.root / "src", module.root / "tests",
+               requires=("module-setup",) if requests[module.id] else ())
         for module in selected
     ]
     checks.extend(_check(root, f"project:{ident}:host-tests", *owner)
                   for ident, owner in projects.items())
     return {"scheduler": "local", "fail_fast": False,
-            "dependencies": list(runner.selected_dependencies(selected)),
+            "dependencies": list(dependencies),
             "checks": checks}
 
 
@@ -34,6 +36,7 @@ def execute(root, plan, policy, output):
     started = perf_counter()
     execution = plan["execution"]
     work = {}
+    prerequisites = {}
     for row in execution["checks"]:
         subject = row["subject"]
         cwd = root if row["cwd"] == "." else contained(root, relative(row["cwd"]))
@@ -44,6 +47,7 @@ def execute(root, plan, policy, output):
                     path.is_file() for path in tests.rglob("test*.py"))):
             raise ConfigError(f"configured source or tests missing or duplicated: {subject}")
         work[subject] = (cwd, source, tests)
+        prerequisites[subject] = row["requires"]
 
     dependencies = tuple(execution["dependencies"])
     decisions = [
@@ -75,7 +79,7 @@ def execute(root, plan, policy, output):
         subject = _subject(kind, ident)
         if not selected:
             outcome = _not_run("skipped", "NOT_SELECTED")
-        elif kind == "module" and setup["status"] == "failure":
+        elif "module-setup" in prerequisites[subject] and setup["status"] == "failure":
             outcome = _not_run("blocked", "MODULE_SETUP_FAILED")
         else:
             _require_identity(root, plan)
@@ -106,10 +110,10 @@ def execute(root, plan, policy, output):
     return result
 
 
-def _check(root, subject, cwd, source, tests):
+def _check(root, subject, cwd, source, tests, *, requires=()):
     return {"subject": subject, "cwd": cwd.relative_to(root).as_posix(),
             "source": source.relative_to(root).as_posix(),
-            "tests": tests.relative_to(root).as_posix()}
+            "tests": tests.relative_to(root).as_posix(), "requires": list(requires)}
 
 
 def _subject(kind, ident):
