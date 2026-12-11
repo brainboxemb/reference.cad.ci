@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 import unittest
 
-from cad_reference_ci.items import discover_modules, select
+from cad_reference_ci.items import discover_modules, select, select_affected
 from cad_reference_ci.module_checks import plan
 from cad_reference_ci.ci import plan_modules, run_modules
 from cad_reference_ci.roots import ConfigError, load_roots
@@ -122,6 +122,21 @@ class ModuleChecks(unittest.TestCase):
             stream.write("watch: [../outside/**]\n")
         with self.assertRaises(ConfigError):
             plan_modules(self.repo, [])
+
+    def test_explicit_known_product_paths_do_not_hide_watches(self):
+        with (self.repo / "shared/b/ci.yml").open("a") as stream:
+            stream.write("watch: [product/src.py]\n")
+        modules = discover_modules(self.repo, load_roots(self.repo))
+        selected, reasons = select_affected(modules, ["product/src.py"],
+                                            product_owned=["product/src.py"])
+        self.assertEqual(["b"], [item.id for item in selected])
+        self.assertEqual({"a": "MODULE_UNCHANGED", "b": "WATCH_MATCH"}, reasons)
+        selected, reasons = select_affected(modules, ["product/other.py"],
+                                            product_owned=["product/other.py"])
+        self.assertEqual((), selected)
+        self.assertEqual({"a": "MODULE_UNCHANGED", "b": "MODULE_UNCHANGED"}, reasons)
+        with self.assertRaises(ConfigError):
+            select_affected(modules, [], product_owned=["product/src.py"])
 
     def module(self, name, item_id=None):
         root = self.repo / "shared" / name

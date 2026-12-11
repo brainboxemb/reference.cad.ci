@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 from time import perf_counter
 
 from . import changes, jobs, module_checks, project_checks
-from .items import discover_modules
+from .items import classify_paths, discover_modules
 from .roots import ConfigError, contained, load_roots, mapping
 
 
@@ -181,14 +181,22 @@ def _consumer_plan(root, evidence):
         _configuration_paths(root, evidence["checkout_sha"], roots, modules))
     if configuration["ci.yml"] != root_identity["ci.yml"]:
         raise ConfigError("root configuration changed during planning")
+    impact = (classify_paths(root, modules, roots.product_prefixes(config), paths)
+              if scope == "affected" and paths is not None else None)
+    product_owned = [row["path"] for row in impact or ()
+                     if row["reason"] == "PRODUCT_OWNED"]
+    host_paths = (paths if impact is None else
+                  [row["path"] for row in impact if row["reason"] != "MODULE_TEST_ONLY"])
     result = {
         "schema": 1, "kind": "consumer-plan",
         "source": evidence, "route": route, "scope": scope, "scope_reason": reason,
+        "impact": impact,
         "configuration": configuration,
         "modules": module_checks.resolve_plan(
-            root, None if scope == "full" else paths, modules=modules),
+            root, None if scope == "full" else paths, modules=modules,
+            product_owned=product_owned),
         "host_checks": project_checks.resolve_required_plan(
-            root, branch=evidence["source_branch"], scope=scope, changed=paths,
+            root, branch=evidence["source_branch"], scope=scope, changed=host_paths,
             roots=roots),
     }
     changes.require_configuration(root, configuration)

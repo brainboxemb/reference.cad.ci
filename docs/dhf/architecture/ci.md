@@ -61,9 +61,23 @@ The read-only `cad_reference_ci.ci.plan_consumer(root, event_name, event, *, eve
 3. Require a clean Git checkout at the observed SHA before and after planning. The initial integrated policy uses the existing main/dev/exp roles. An explicitly declared root branches mapping must use those roles; its temporary prefixes may further restrict, but never expand, allowed PR routes.
 4. Bind the actual committed root ci.yml, every declared project ci.yml/build.yml and each discovered module ci.yml/pyproject.toml to their exact tracked regular-file bytes. Include excluded owners. Compare the discovered module configuration inventory to the committed tree; missing tracked metadata or ignored/untracked metadata cannot change selection. Reject symlink, missing, oversized or mismatching configuration. Reuse the discovered roots/modules during planning and recheck configuration hashes and checkout identity before returning.
 5. Select affected scope for a temporary Draft PR and full scope for Ready, permanent branch integration, push and manual dispatch, including a Draft promotion. Missing comparisons conservatively expand affected scope. This is the initial fixture host-check policy, not a universal product rule.
-6. Compose the module plan and required host-check plan. Module selection uses all modules for full scope and the complete changed paths for affected scope. Host selection receives the complete changed paths and source branch, and keeps required/requested work separate.
+6. Compose the module and required host-check plans. Full scope is unchanged. For affected scope with verified changed paths, route each path using the declared project roots and shared module inventory. Preserve the complete source comparison and record the per-path impact decisions; use these only to avoid unrelated ordinary checks. Keep required/requested work separate.
 
 Return a schema-1 `consumer-plan` with the original evidence, accepted route, scope and reason, both selected/excluded plans, configuration path-to-SHA-256 mapping and `plan_sha256` over the complete canonical plan without the digest field (the existing Job digest convention). No elapsed time enters the digest. `cad_reference_ci.ci.verify_consumer_plan` accepts a retained plan and separately supplied trusted event inputs; validate the digest and recompute the entire plan, including configuration and source identity. A recalculated digest on a weakened plan does not authorize it. The action does not use optional Draft incremental evidence to weaken required work, does not classify documentation, and does not start a product process or write a plan file. A successful planning result is not successful test execution, merge authorization, or permission to publish. Actual execution, dependency/environment binding and authorization of changes to durable policy are subsequent work; do not activate the hosted workflow yet.
+
+## Affected-scope ownership routing
+
+This initial fixture policy distinguishes known product ownership from a shared module test-only change. It is not a general documentation classifier or a CAD/Rust dependency resolver.
+
+| Path | Shared module checks | Ordinary host checks |
+| --- | --- | --- |
+| Within a declared product root (standalone: a declared product subroot, not a shared infrastructure root) | Only matching direct owners/watches; no unrelated module expansion | Affected product owner |
+| Within a known module's tests directory, all matching module owners/watches self-impact | Matching modules | No host impact from this path |
+| Module source/config/dependency, full-impact module test, root policy or unknown path | Existing conservative module selection | Existing conservative project selection |
+
+A module watch is applied even to a known product path. Unknown paths or unavailable comparison are never treated as known product or test-only. A changed path at the tests directory itself is not a test descendant. For mixed changes combine all routed paths, preserving deletions and both sides of renames. Full required scope ignores routing and still selects every required check. A matching branch-local host request may add work even when no host path is affected.
+
+The integrated plan records `impact` as a list of path/reason records for affected scope with verified paths, otherwise null. `source.changed_paths` remains complete; `host_checks.changed_paths` records the filtered input. The existing independently callable module and host selectors retain their conservative defaults.
 
 ## Module ownership selection
 

@@ -52,6 +52,21 @@ class RepositoryRoots:
         """Any path outside product roots is shared; select all conservatively."""
         return self.selection(changed_paths)[0]
 
+    def product_prefixes(self, config: dict) -> tuple[PurePosixPath, ...]:
+        """Identify declared product ownership without claiming shared paths."""
+        if self.multi:
+            return tuple(project.path for project in self.projects)
+        if self.projects[0].profile is None:
+            return ()
+        shared = (self.modules, self.output, PurePosixPath(".github"),
+                  PurePosixPath(".git"), PurePosixPath(".reference"),
+                  PurePosixPath(".agents"), PurePosixPath("site"),
+                  PurePosixPath("ci.yml"), PurePosixPath("build.yml"))
+        prefixes = {relative(value) for key, value in config["roots"].items()
+                    if key not in {"modules", "output"}}
+        return tuple(sorted(prefix for prefix in prefixes
+                            if not any(overlaps(prefix, path) for path in shared)))
+
     def output_path(self, scope: str, project: str) -> PurePosixPath:
         if scope not in _SCOPE or project not in {p.id for p in self.projects}:
             raise ConfigError("unknown output scope or project")
