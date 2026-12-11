@@ -435,7 +435,7 @@
 &lt;/table&gt;
 &lt;p&gt;For the first independent planning implementation, prioritize P01–P12 and P22 using existing isolated roots and explicit test Jobs. P13–P21 preserve consumer-specific behavior and require the owning selectors or approved representative fixtures before they can be claimed as verified. Every rejection or no-work case must show that product work did not start. Every accepted case must compare the exact selected/excluded work and reason. A green process exit alone is insufficient.&lt;/p&gt;
 &lt;h2 data-hextra-search-id="6-initial-implementation-scope"&gt;6. Initial implementation scope&lt;span class="hx:absolute hx:-mt-20" id="6-initial-implementation-scope"&gt;&lt;/span&gt;
-&lt;a href="#6-initial-implementation-scope" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Common planning and isolated ordinary Python host-check execution are implemented for the reference fixtures, not the five production consumers. The &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/ci/"&gt;CI architecture&lt;/a&gt; defines the interfaces. Independent &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/blob/015014671a27e9e3b4f1eadae7a17cb67d918e8c/fixtures/minimal/test/TEST_PLAN.md" target="_blank" rel="noopener"&gt;Test Plan&lt;/a&gt; and &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48768141424" target="_blank" rel="noopener"&gt;acceptance run 48768141424&lt;/a&gt; cover exact reference revision &lt;code&gt;d1a8168afb5b6cf7392e7bc4dfeb20b70bb36546&lt;/code&gt;. The reference run &lt;a href="https://github.com/brainboxemb/reference.cad.ci/actions/runs/48768106256" target="_blank" rel="noopener"&gt;48768106256&lt;/a&gt; passed. The independent driver completed in 35.962 s (185 counted test executions); its &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48768141424/artifacts/16513113236" target="_blank" rel="noopener"&gt;consumer-execution artifact&lt;/a&gt; retains fixture and hosted-event evidence. This is not product qualification.&lt;/p&gt;
+&lt;a href="#6-initial-implementation-scope" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;Common planning and isolated ordinary Python host-check execution are implemented for the reference fixtures, not the five production consumers. The &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/ci/"&gt;CI architecture&lt;/a&gt; defines the interfaces. Reference MAIN revision &lt;code&gt;1f042244d277c29716991b5ff8dcc4d5ebe3eb7e&lt;/code&gt; passed &lt;a href="https://github.com/brainboxemb/reference.cad.ci/actions/runs/48777062266" target="_blank" rel="noopener"&gt;CI Build 48777062266&lt;/a&gt; and &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48777337498" target="_blank" rel="noopener"&gt;independent MAIN acceptance 48777337498&lt;/a&gt; with test revision &lt;code&gt;65232b489fddb3a407a55af2ae16848f0a4ff58f&lt;/code&gt; (54.006 s driver, 192 counted test executions). The controlled standalone hosted EXP trial then exercised actual permanent consumer execution with that same reference: &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48778885236" target="_blank" rel="noopener"&gt;success&lt;/a&gt;, &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48779021528" target="_blank" rel="noopener"&gt;intentional product failure&lt;/a&gt; and &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48779249946" target="_blank" rel="noopener"&gt;restoration&lt;/a&gt;, all with successful independent fixture verification. See &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/issues/33" target="_blank" rel="noopener"&gt;test issue #33&lt;/a&gt; for exact evidence and the trial boundary. The common planning extensions for the strict first-parent change gate, catalog exported-impact selection, Rust profile/action ordering and action-scoped runner inputs passed &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48786329217" target="_blank" rel="noopener"&gt;combined independent acceptance 48786329217&lt;/a&gt; at reference &lt;code&gt;817702b9da396f82bb4ae624c1438dbfa3eb1ce4&lt;/code&gt; and test source &lt;code&gt;7a1cc527ff0d1b8d150e74c52ca664c120adfc2d&lt;/code&gt; (210 counted test executions, driver 69.159 s). The exact prior candidate evidence remains available in the linked issues #41, #43, #45 and #47. This is not product qualification.&lt;/p&gt;
 &lt;table&gt;
 &lt;thead&gt;
 &lt;tr&gt;
@@ -447,17 +447,17 @@
 &lt;tbody&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-01&lt;/td&gt;
-&lt;td&gt;Exact source/event identity, reference-local and integrated routes, rejection before setup; actual hosted GitHub PR change evidence checked independently against Git.&lt;/td&gt;
-&lt;td&gt;Integrated hosted consumer workflow and approved consumer route policy.&lt;/td&gt;
+&lt;td&gt;Exact source/event identity, reference-local and integrated routes, rejection before setup; actual hosted GitHub PR change evidence checked independently against Git; actual EXP consumer push executed with exact event checkout and independently checked source comparison.&lt;/td&gt;
+&lt;td&gt;Integrated distributed workflow, trusted PR boundary and approved product route policy.&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-02&lt;/td&gt;
-&lt;td&gt;Required scope independent of stale requests. Draft affected and Ready full under fixture policy. PR execution requires unchanged durable target policy or a matching externally approved review in the isolated Ready full-scope Python pilot. Permanent push and dispatch on main/dev/exp execute full fixture scope, using the exact event source as policy basis. Template includes Draft/Ready transitions.&lt;/td&gt;
+&lt;td&gt;Required scope independent of stale requests. Draft affected and Ready full under fixture policy. PR execution requires unchanged durable target policy or a matching externally approved review in the isolated Ready full-scope Python pilot. Permanent push and dispatch on main/dev/exp execute full fixture scope, using the exact event source as policy basis. Template includes Draft/Ready transitions. Actual hosted EXP trial independently verified full permanent scope.&lt;/td&gt;
 &lt;td&gt;Trusted GitHub approval source, product-specific scope and actual hosted transitions.&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-03&lt;/td&gt;
-&lt;td&gt;Complete and optional incremental comparison, both rename paths, deletion, status/mode evidence, empty versus unavailable comparison. Actual hosted PR path/status/mode inventory checked against Git.&lt;/td&gt;
+&lt;td&gt;Complete and optional incremental comparison, both rename paths, deletion, status/mode evidence, empty versus unavailable comparison. Actual hosted PR path/status/mode inventory checked against Git; opt-in strict first-parent gate for regular A/M changes, verified in independent scenarios and on EXP.&lt;/td&gt;
 &lt;td&gt;Consumer-owned classification including documentation-only exclusions.&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
@@ -467,18 +467,23 @@
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-05&lt;/td&gt;
-&lt;td&gt;Host-test inventory and explicit Job selection; invalid selections rejected.&lt;/td&gt;
-&lt;td&gt;Actual CBPF, catalog and Rust/Remote inventories and required scope.&lt;/td&gt;
+&lt;td&gt;Host-test inventory and explicit Job selection; invalid selections rejected. Common Rust ordinary/extended profile and secondary runner selection preserves existing distinct product profiles and action order.&lt;/td&gt;
+&lt;td&gt;Bind actual CBPF, catalog and Rust/Remote selectors and required scope to the verified consumer plan.&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-06&lt;/td&gt;
-&lt;td&gt;Common dependency helper validates complete graphs, rejects missing/duplicate/cyclic references, derives deterministic upstream prerequisites and separately expands propagated downstream impact. Representative Runtime action and catalog model declarations tested, including separate execution dependencies. The executor honors prerequisite order; failures block dependent checks while independent work continues.&lt;/td&gt;
+&lt;td&gt;Common dependency helper validates complete graphs, rejects missing/duplicate/cyclic references, derives deterministic upstream prerequisites and separately expands propagated downstream impact. Representative Runtime and Remote action graphs tested in existing requested order, alongside declaration-priority ordering. Catalog direct selection, explicit exported seeds and disabled model barriers preserve separate execution dependencies. The executor honors prerequisite order; failures block dependent checks while independent work continues.&lt;/td&gt;
 &lt;td&gt;Connect owning product selectors and executors; platform/resource scheduling.&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-07&lt;/td&gt;
-&lt;td&gt;Observed Python implementation, version, cache tag, platform and machine bound to retained plan and rechecked during execution.&lt;/td&gt;
-&lt;td&gt;Locked product and transitive dependencies, toolchain identity, platform selection and provisioning.&lt;/td&gt;
+&lt;td&gt;Observed Python implementation, version, cache tag, platform and machine bound to retained plan and rechecked during execution. Common Rust runner input planning resolves selected profile/platform, ordinary cache key, toolchain intent, workspaces, packages and evidence paths in independent scenarios.&lt;/td&gt;
+&lt;td&gt;Locked product and transitive dependencies, actual toolchain identity and provisioning.&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;CI-12&lt;/td&gt;
+&lt;td&gt;Ordinary cache fingerprint and optional shared cache key calculation reuse the existing Runtime/Remote action-scoped declarations, including Runtime&amp;rsquo;s identity-file hashes. Read-only fixture verification checks compatibility and invalid inputs.&lt;/td&gt;
+&lt;td&gt;Actual cache restore safety, locked environment identity and explicitly authorized qualification reuse.&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-08&lt;/td&gt;
@@ -487,8 +492,8 @@
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-09&lt;/td&gt;
-&lt;td&gt;Installed Python entrypoint and hosted-context CLI use the same isolated plan/execute functions. Separate CLI calls tested against candidate shadow files; actual hosted change CLI independently checked.&lt;/td&gt;
-&lt;td&gt;Real consumer product workflow and trusted execution boundary.&lt;/td&gt;
+&lt;td&gt;Installed Python entrypoint and hosted-context CLI use the same isolated plan/execute functions. Separate CLI calls tested against candidate shadow files; actual hosted change CLI independently checked. A controlled EXP workflow used the single installed consumer CLI with external pinned runtime and independent result checks.&lt;/td&gt;
+&lt;td&gt;Distributed workflow activation, actual product profiles and trusted untrusted-PR execution boundary.&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-10&lt;/td&gt;
@@ -497,13 +502,13 @@
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;CI-11, CI-14&lt;/td&gt;
-&lt;td&gt;Real focused success/failure, process errors and local watchdogs; timeout/prerequisite outcomes retained and independent checks continue. Actual POSIX local CLI process-group interruption leaves no completed result. Read-only result verification checks inventory, hashes, identities, outcomes and aggregate.&lt;/td&gt;
-&lt;td&gt;Real GitHub cancellation/completion, process-tree cleanup policy, trusted hosted acceptance and completed-attempt LOG integration.&lt;/td&gt;
+&lt;td&gt;Real focused success/failure, process errors and local watchdogs; timeout/prerequisite outcomes retained and independent checks continue. Actual POSIX local CLI process-group interruption leaves no completed result. Actual hosted EXP product success and failure produced corresponding workflow conclusions with independently verified completed evidence. A separate &lt;a href="https://github.com/brainboxemb/reference.cad.ci.test/issues/35" target="_blank" rel="noopener"&gt;actual supersession trial&lt;/a&gt; cancelled an active product test, retained only partial plan/policy/setup evidence and passed the replacement run. Read-only result verification checks inventory, hashes, identities, outcomes and aggregate.&lt;/td&gt;
+&lt;td&gt;Distributed workflow cancellation and PR lifecycle, process-tree cleanup policy, general hosted acceptance and completed-attempt LOG integration.&lt;/td&gt;
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;The fixture policy does not prescribe universal Ready/full behavior or documentation classification. Changed durable PR policy remains ineligible for CLI execution. The isolated Python API can bind an independently supplied approval to the exact review; the trusted GitHub approval source is not implemented. The permanent-event fixture path relies on independently supplied trusted context, not proof of previous approval. Runtime observation, external CLI invocation and receipt consistency do not establish trusted execution or result authenticity. The 180 s setup and 120 s check watchdogs are pilot limits, not product timing budgets; direct-child timeout is not full process-tree cleanup. No hosted consumer executor or publication permissions have been activated.&lt;/p&gt;
-&lt;p&gt;Next, establish the trusted GitHub approval source and verify the trusted hosted boundary, including actual consumer workflow completion and cancellation. Reuse the common dependency helper through owning product selectors, extend locked environment/platform selection and establish authorized evidence reuse before adoption. Preserve the distinction between exported impact and execution prerequisites.&lt;/p&gt;
+&lt;p&gt;The fixture policy does not prescribe universal Ready/full behavior or documentation classification. Changed durable PR policy remains ineligible for CLI execution. The isolated Python API can bind an independently supplied approval to the exact review; the trusted GitHub approval source is not implemented. The permanent-event fixture path relies on independently supplied trusted context, not proof of previous approval. Runtime observation, external CLI invocation and receipt consistency do not establish trusted execution or result authenticity. The 180 s setup and 120 s check watchdogs are pilot limits, not product timing budgets; direct-child timeout is not full process-tree cleanup. The controlled EXP trial activates no distributed production workflow or new publication permissions.&lt;/p&gt;
+&lt;p&gt;Next, establish the trusted GitHub approval source and the remaining trusted hosted PR boundary, including distributed PR cancellation. Controlled permanent-event supersession is independently verified. Connect the verified common change, dependency, profile and runner-input helpers through owning product selectors; bind locked environments and establish authorized evidence reuse before adoption. Preserve the distinction between exported impact and execution prerequisites.&lt;/p&gt;
 &lt;h2 data-hextra-search-id="7-open-decisions"&gt;7. Open decisions&lt;span class="hx:absolute hx:-mt-20" id="7-open-decisions"&gt;&lt;/span&gt;
 &lt;a href="#7-open-decisions" class="subheading-anchor" aria-label="Permalink for this section"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;ul&gt;
 &lt;li&gt;Which existing consumer policies are mandatory for the first reference version, and which remain product-specific extensions?&lt;/li&gt;
@@ -512,7 +517,7 @@
 &lt;li&gt;Which outputs and lifecycle checks must be implemented before the first product adoption? The current LOG scope is one completed attempt; historical scanning and recovery are excluded.&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;The &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/ci/"&gt;CI architecture&lt;/a&gt; owns implementation design. The independent test repository&amp;rsquo;s Test Plan owns concrete test inputs and expected results after review.&lt;/p&gt;
-&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/1f042244d277c29716991b5ff8dcc4d5ebe3eb7e/docs/dhf/specifications/ci.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Output and run evidence requirements</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/specifications/output-infrastructure/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/specifications/output-infrastructure/</guid><description>
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/b4cccbe5042a75a74a12cf77853e58c0e071732e/docs/dhf/specifications/ci.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item><item><title>Output and run evidence requirements</title><link>https://brainboxemb.github.io/reference.cad.ci/docs/specifications/output-infrastructure/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://brainboxemb.github.io/reference.cad.ci/docs/specifications/output-infrastructure/</guid><description>
 &lt;p&gt;Candidate verification requirements for issue #9. Design authorities: &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/outputs/"&gt;outputs&lt;/a&gt;, &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/configuration/"&gt;configuration&lt;/a&gt;, &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/run-evidence/"&gt;run evidence&lt;/a&gt;, &lt;a href="https://brainboxemb.github.io/reference.cad.ci/docs/architecture/publication/"&gt;publication&lt;/a&gt;. Requirements identify observable behavior; implementation remains unqualified.&lt;/p&gt;
 &lt;table&gt;
 &lt;thead&gt;
@@ -585,4 +590,4 @@
 &lt;/tbody&gt;
 &lt;/table&gt;
 &lt;p&gt;The pilot&amp;rsquo;s proposed raw retention is not a final long-term retention approval. Final schema, reason-code list and mandatory evidence fields must be accepted with the pilot before general distribution.&lt;/p&gt;
-&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/1f042244d277c29716991b5ff8dcc4d5ebe3eb7e/docs/dhf/specifications/output-infrastructure.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
+&lt;p&gt;&lt;a href="https://github.com/brainboxemb/reference.cad.ci/blob/b4cccbe5042a75a74a12cf77853e58c0e071732e/docs/dhf/specifications/output-infrastructure.md" target="_blank" rel="noopener"&gt;Source at this revision&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>
