@@ -167,11 +167,16 @@ def main():
     if args.change_entries and not args.plan_changes:
         parser.error("--change-entries requires --plan-changes")
     if args.plan_changes or args.plan_consumer:
-        if any(value is not None for value in (*fields, *project_fields)):
+        forbidden = (args.project, args.id, args.request, *project_fields)
+        if (any(value is not None for value in forbidden)
+                or (args.plan_changes and args.output is not None)):
             parser.error("read-only planning cannot be combined with execution options")
         try:
             if args.plan_consumer:
                 result = plan_consumer(args.root, **changes.hosted_inputs(os.environ))
+                if args.output is not None:
+                    _retain_consumer_plan(args.root, args.output, result)
+                    return 0
             else:
                 result = changes.resolve_hosted(args.root, os.environ,
                                                 draft_feedback=args.draft_feedback,
@@ -221,6 +226,18 @@ def main():
     request = json.loads(args.request.read_text(encoding="utf-8"))
     result = run_job(args.root, args.project, args.id, request, args.output)
     return int(result["conclusion"] != "success")
+
+
+def _retain_consumer_plan(root, path, plan):
+    if path.is_symlink():
+        raise ConfigError("consumer plan output must not be a symlink")
+    output = path.resolve()
+    if output.exists() or output.is_relative_to(root.resolve()):
+        raise ConfigError("consumer plan output must be new and outside the checkout")
+    try:
+        jobs.write_new(output, plan)
+    except OSError as exc:
+        raise ConfigError("cannot retain consumer plan") from exc
 
 
 def _read_consumer_plan(path):
