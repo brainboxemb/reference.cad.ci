@@ -22,6 +22,17 @@ class ChangeEvidenceTests(unittest.TestCase):
                          changes._paths(b"z.py\0a file.py\0docs/note.md\0"))
         self.assertEqual([], changes._paths(b""))
 
+    def test_raw_change_inventory_rejects_malformed_records(self):
+        header = b":100644 100755 " + b"a" * 40 + b" " + b"b" * 40 + b" M\0"
+        self.assertEqual([{"path": "a file.md", "status": "M", "old_mode": "100644",
+                           "new_mode": "100755"}], changes._raw_entries(header + b"a file.md\0"))
+        for raw in (header, header + b"../outside\0", header + b"bad",
+                    header + b"a\0" + header + b"a\0",
+                    header.replace(b" M\0", b" R100\0") + b"a\0",
+                    header.replace(b"100755", b"000000") + b"a\0"):
+            with self.subTest(raw=raw), self.assertRaises(ConfigError):
+                changes._raw_entries(raw)
+
     def test_failed_diff_does_not_report_empty_paths(self):
         result = {"changed_paths": None}
         with patch.object(changes, "_git", side_effect=subprocess.CalledProcessError(128, "git")):

@@ -19,7 +19,7 @@ def plan_consumer(root, event_name, event, *, event_sha, repository_id, source_r
     root = Path(root).resolve()
     evidence = plan_changes(root, event_name, event, event_sha=event_sha,
                             repository_id=repository_id, source_ref=source_ref)
-    return _consumer_plan(root, evidence)
+    return _consumer_plan(root, {**evidence, "event_ref": source_ref})
 
 
 def verify_consumer_plan(root, plan, event_name, event, *, event_sha,
@@ -90,11 +90,11 @@ def verify_consumer_policy(root, plan, event_name, event, *, event_sha,
 
 
 def plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref,
-                 draft_feedback=False):
+                 draft_feedback=False, change_entries=False):
     """Read exact event and changed-path evidence without executing product work."""
     return changes.resolve(Path(root), event_name, event, event_sha=event_sha,
                            repository_id=repository_id, source_ref=source_ref,
-                           draft_feedback=draft_feedback)
+                           draft_feedback=draft_feedback, change_entries=change_entries)
 
 
 def run_job(root, project, job_id, request, output):
@@ -156,6 +156,8 @@ def main():
                          help="Execute a retained isolated consumer PR plan")
     parser.add_argument("--draft-feedback", action="store_true",
                         help="Also compare the previous head of a draft PR")
+    parser.add_argument("--change-entries", action="store_true",
+                        help="Include Git change status and file modes")
     parser.add_argument("--scope", choices=["main", "test", "dev", "exp"])
     parser.add_argument("--changed", nargs="*", default=None)
     parser.add_argument("--evidence", type=Path)
@@ -168,14 +170,18 @@ def main():
     project_fields = (args.scope, args.changed, args.evidence)
     if args.draft_feedback and not args.plan_changes:
         parser.error("--draft-feedback requires --plan-changes")
+    if args.change_entries and not args.plan_changes:
+        parser.error("--change-entries requires --plan-changes")
     if args.plan_changes or args.plan_consumer:
         if any(value is not None for value in (*fields, *project_fields)):
             parser.error("read-only planning cannot be combined with execution options")
         try:
-            result = changes.resolve_hosted(args.root, os.environ,
-                                            draft_feedback=args.draft_feedback)
             if args.plan_consumer:
-                result = _consumer_plan(args.root.resolve(), result)
+                result = plan_consumer(args.root, **changes.hosted_inputs(os.environ))
+            else:
+                result = changes.resolve_hosted(args.root, os.environ,
+                                                draft_feedback=args.draft_feedback,
+                                                change_entries=args.change_entries)
         except ConfigError as exc:
             parser.error(str(exc))
         print(json.dumps(result, indent=2))

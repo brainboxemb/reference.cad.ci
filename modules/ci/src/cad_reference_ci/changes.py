@@ -17,8 +17,10 @@ _PR_ACTIONS = {"opened", "synchronize", "reopened", "ready_for_review",
 
 
 def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
-            repository_id: int, source_ref: str, draft_feedback: bool = False) -> dict:
+            repository_id: int, source_ref: str, draft_feedback: bool = False, change_entries: bool = False) -> dict:
     """Resolve source identity and comparison evidence without product work."""
+    if type(change_entries) is not bool:
+        raise ConfigError("invalid change entries request")
     if type(draft_feedback) is not bool:
         raise ConfigError("invalid draft feedback request")
     root = root.resolve()
@@ -39,6 +41,8 @@ def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
         "comparison_base": None, "comparison_head": None,
         "changed_paths": None, "comparison_reason": None,
     }
+    if change_entries:
+        result["change_entries"] = None
     if event_name == "pull_request":
         _pull_request(root, event, source_ref, result)
     else:
@@ -52,9 +56,11 @@ def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
     return result
 
 
-def resolve_hosted(root: Path, env, *, draft_feedback: bool = False) -> dict:
+def resolve_hosted(root: Path, env, *, draft_feedback: bool = False,
+                   change_entries: bool = False) -> dict:
     """Read the explicit hosted context and resolve its change evidence."""
-    return resolve(root, **hosted_inputs(env), draft_feedback=draft_feedback)
+    return resolve(root, **hosted_inputs(env), draft_feedback=draft_feedback,
+                   change_entries=change_entries)
 
 
 def hosted_inputs(env) -> dict:
@@ -241,6 +247,8 @@ def _pull_request(root, event, source_ref, result):
 def _draft_comparison(root, event, evidence):
     result = {"comparison_base": None, "comparison_head": None,
               "changed_paths": None, "comparison_reason": None}
+    if "change_entries" in evidence:
+        result["change_entries"] = None
     if evidence["action"] != "synchronize":
         result["comparison_reason"] = "DRAFT_INCREMENTAL_NOT_APPLICABLE"
         return result
@@ -300,13 +308,53 @@ def _commit_parents(root, checkout):
 
 def _compare(root, result, base, head, reason):
     result.update(comparison_base=base, comparison_head=head)
+    mode = ("--raw", "--no-abbrev") if "change_entries" in result else ("--name-only",)
     try:
         output = _git(root, "diff", "--no-ext-diff", "--no-renames",
-                      "--ignore-submodules=none", "--name-only", "-z", base, head, "--")
+                      "--ignore-submodules=none", *mode, "-z", base, head, "--")
     except (OSError, subprocess.CalledProcessError):
         result["comparison_reason"] = "DIFF_UNAVAILABLE"
         return
-    result.update(changed_paths=_paths(output), comparison_reason=reason)
+    if "change_entries" in result:
+        entries = _raw_entries(output)
+        result["change_entries"] = entries
+        paths = [entry["path"] for entry in entries]
+    else:
+        paths = _paths(output)
+    result.update(changed_paths=paths, comparison_reason=reason)
+
+
+def _raw_entries(output):
+    if not output:
+        return []
+    if not output.endswith(b"\0"):
+        raise ConfigError("incomplete Git change inventory")
+    records = output[:-1].split(b"\0")
+    if len(records) % 2:
+        raise ConfigError("incomplete Git change inventory")
+    modes = {"000000", "100644", "100755", "120000", "160000"}
+    entries = {}
+    try:
+        for header, raw_path in zip(records[::2], records[1::2]):
+            old, new, old_oid, new_oid, status = header.decode("ascii").split()
+            if not old.startswith(":"):
+                raise ConfigError("invalid Git change header")
+            old = old[1:]
+            path = raw_path.decode("utf-8")
+            relative(path)
+            if (path in entries or old not in modes or new not in modes
+                    or not _SHA.fullmatch(old_oid) or not _SHA.fullmatch(new_oid)
+                    or (old == "000000") != (old_oid == "0" * 40)
+                    or (new == "000000") != (new_oid == "0" * 40)
+                    or status not in {"A", "D", "M", "T"}
+                    or (old == "000000") != (status == "A")
+                    or (new == "000000") != (status == "D")):
+                raise ConfigError("invalid Git change inventory")
+            entries[path] = {"path": path, "status": status,
+                             "old_mode": old, "new_mode": new}
+    except (ValueError, UnicodeError) as exc:
+        raise ConfigError("invalid Git change inventory") from exc
+    return [entries[path] for path in sorted(entries)]
 
 
 def _paths(output):
