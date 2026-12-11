@@ -28,6 +28,23 @@ def review(root, plan):
             "paths": rows}
 
 
+def permanent_receipt(root, plan):
+    """Bind full permanent-event work to the exact committed source policy."""
+    source = plan["source"]
+    if (source["event"] not in ("push", "workflow_dispatch")
+            or plan["route"]["kind"] != "permanent" or plan["scope"] != "full"
+            or source["target_sha"] is not None
+            or source["checkout_sha"] != source["event_sha"]):
+        raise ConfigError("invalid permanent execution policy basis")
+    inventory = _target_inventory(root, source["checkout_sha"])
+    if set(inventory) != {name for name in plan["configuration"]
+                          if PurePosixPath(name).name != "build.yml"}:
+        raise ConfigError("permanent policy inventory differs from plan")
+    return {"target_sha": None, "source_sha": source["checkout_sha"],
+            "basis": "permanent-event", "plan_sha256": plan["plan_sha256"],
+            "verified_paths": sorted(inventory)}
+
+
 def _target_inventory(root, sha):
     root_entries = changes.committed_entries(root, sha, ["ci.yml"])
     content = changes.read_configuration_blob(root, root_entries.get("ci.yml"), "ci.yml")

@@ -45,7 +45,7 @@ def verify_consumer_plan(root, plan, event_name, event, *, event_sha,
 
 def run_consumer(root, plan, event_name, event, *, event_sha, repository_id,
                  source_ref, output):
-    """Execute a retained PR plan only after independent policy verification."""
+    """Execute a retained plan only after independent policy verification."""
     root, output = Path(root).resolve(), Path(output).resolve()
     policy = verify_consumer_policy(
         root, plan, event_name, event, event_sha=event_sha,
@@ -65,7 +65,16 @@ def verify_consumer_result(root, plan, event_name, event, *, event_sha,
 
 def verify_consumer_policy(root, plan, event_name, event, *, event_sha,
                            repository_id, source_ref):
-    """Allow isolated execution only when the exact target policy is unchanged."""
+    """Verify the applicable policy basis for isolated consumer execution."""
+    if event_name in ("push", "workflow_dispatch"):
+        root = Path(root).resolve()
+        actual = verify_consumer_plan(
+            root, plan, event_name, event, event_sha=event_sha,
+            repository_id=repository_id, source_ref=source_ref)
+        receipt = policy_checks.permanent_receipt(root, actual)
+        changes.require_configuration(root, actual["configuration"])
+        changes.require_clean_checkout(root, actual["source"]["checkout_sha"])
+        return receipt
     report = review_consumer_policy(
         root, plan, event_name, event, event_sha=event_sha,
         repository_id=repository_id, source_ref=source_ref)
@@ -159,7 +168,7 @@ def main():
     actions.add_argument("--verify-consumer-result", action="store_true",
                          help="Verify completed isolated consumer evidence")
     actions.add_argument("--run-consumer", action="store_true",
-                         help="Execute a retained isolated consumer PR plan")
+                         help="Execute a retained isolated consumer plan")
     parser.add_argument("--draft-feedback", action="store_true",
                         help="Also compare the previous head of a draft PR")
     parser.add_argument("--change-entries", action="store_true",
