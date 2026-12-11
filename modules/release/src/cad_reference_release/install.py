@@ -15,57 +15,6 @@ from .snapshot import SnapshotError, _paths, verify
 STATE = ".reference/installed.json"
 
 
-def _hash(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def _destination(root: Path, path: str) -> Path:
-    target = root
-    for part in path.split("/"):
-        target = target / part
-        if target.is_symlink():
-            raise SnapshotError(f"symlink in destination: {path}")
-        if target.exists() and target != root / path and not target.is_dir():
-            raise SnapshotError(f"non-directory parent: {path}")
-    if target.exists() and not target.is_file():
-        raise SnapshotError(f"not a regular destination file: {path}")
-    return target
-
-
-def _installed(root: Path) -> dict:
-    path = _destination(root, STATE)
-    if not path.exists():
-        return {}
-    state = json.loads(path.read_text(encoding="utf-8"))
-    if (not isinstance(state, dict) or set(state) != {"schema", "version", "source_sha", "files"}
-            or state["schema"] != 1 or not isinstance(state["files"], list)
-            or not state["files"] or not all(isinstance(row, dict) for row in state["files"])):
-        raise SnapshotError("invalid installed reference record")
-    if any(set(row) != {"path", "sha256", "mode", "size", "version_header"} for row in state["files"]):
-        raise SnapshotError("invalid installed reference file record")
-    _paths([row["path"] for row in state["files"]])
-    return {row["path"]: row for row in state["files"]}
-
-
-def _same(target: Path, data: bytes, mode: str) -> bool:
-    if not target.is_file() or target.read_bytes() != data:
-        return False
-    return os.name == "nt" or bool(target.stat().st_mode & 0o111) == (mode == "100755")
-
-
-def _atomic_write(target: Path, data: bytes, mode: str) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".reference-", dir=target.parent)
-    try:
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(data)
-        os.chmod(temporary, int(mode, 8) & 0o777)
-        os.replace(temporary, target)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
-
-
 def install(archive: Path, root: Path, version: str, selected,
             *, check_only: bool = False, source_sha: str | None = None) -> tuple[str, ...]:
     """Preflight all selected files, then copy exact bytes; never delete files.
@@ -119,3 +68,54 @@ def install(archive: Path, root: Path, version: str, selected,
         for _, target, data, mode in changes:
             _atomic_write(target, data, mode)
     return tuple(path for path, _, _, _ in changes)
+
+
+def _hash(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _destination(root: Path, path: str) -> Path:
+    target = root
+    for part in path.split("/"):
+        target = target / part
+        if target.is_symlink():
+            raise SnapshotError(f"symlink in destination: {path}")
+        if target.exists() and target != root / path and not target.is_dir():
+            raise SnapshotError(f"non-directory parent: {path}")
+    if target.exists() and not target.is_file():
+        raise SnapshotError(f"not a regular destination file: {path}")
+    return target
+
+
+def _installed(root: Path) -> dict:
+    path = _destination(root, STATE)
+    if not path.exists():
+        return {}
+    state = json.loads(path.read_text(encoding="utf-8"))
+    if (not isinstance(state, dict) or set(state) != {"schema", "version", "source_sha", "files"}
+            or state["schema"] != 1 or not isinstance(state["files"], list)
+            or not state["files"] or not all(isinstance(row, dict) for row in state["files"])):
+        raise SnapshotError("invalid installed reference record")
+    if any(set(row) != {"path", "sha256", "mode", "size", "version_header"} for row in state["files"]):
+        raise SnapshotError("invalid installed reference file record")
+    _paths([row["path"] for row in state["files"]])
+    return {row["path"]: row for row in state["files"]}
+
+
+def _same(target: Path, data: bytes, mode: str) -> bool:
+    if not target.is_file() or target.read_bytes() != data:
+        return False
+    return os.name == "nt" or bool(target.stat().st_mode & 0o111) == (mode == "100755")
+
+
+def _atomic_write(target: Path, data: bytes, mode: str) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(prefix=".reference-", dir=target.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+        os.chmod(temporary, int(mode, 8) & 0o777)
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)

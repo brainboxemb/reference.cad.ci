@@ -13,6 +13,48 @@ import tomllib
 import yaml
 
 
+def execute_all(root):
+    root = root.resolve()
+    start = perf_counter()
+    modules = discover(root)
+    # The local bootstrap uses the same pinned YAML dependency. Other module
+    # requirements are installed together, once, if needed.
+    requirements = dependencies(modules.values())
+    if importlib.metadata.version("PyYAML") == "6.0.2":
+        requirements = [r for r in requirements if r != "PyYAML==6.0.2"]
+    install(requirements)
+    failures = []
+    rows = []
+    suites = [("local-ci", root / "_local_root/modules/ci/tests"),
+              ("local-pages", root / "_local_root/modules/pages/tests"), *modules.items()]
+    for name, folder in suites:
+        before = perf_counter()
+        status = "success"
+        try:
+            if name.startswith("local-"):
+                subprocess.run([sys.executable, "-m", "unittest", "discover", "-s",
+                                str(folder), "-v"], cwd=root, check=True)
+            else:
+                test_module(root, folder)
+        except subprocess.CalledProcessError:
+            status = "failure"
+            failures.append(name)
+        rows.append({"suite": name, "status": status, "elapsed_seconds": perf_counter() - before})
+    elapsed = perf_counter() - start
+    output = root / "local-test-results.json"
+    output.write_text(json.dumps({"schema": 1, "elapsed_seconds": elapsed, "suites": rows},
+                                 indent=2) + "\n")
+    print(f"Reference-local CI: {len(rows)} suites on one runner, {elapsed:.3f} s")
+    if failures:
+        raise SystemExit(1)
+
+
+def execute(root, module):
+    folder = discover(root)[module]
+    install(dependencies([folder]))
+    test_module(root, folder)
+
+
 def discover(root):
     root = root.resolve()
     config = yaml.safe_load((root / "_local_root/ci.yml").read_text())
@@ -63,47 +105,6 @@ def test_module(root, folder):
     env = dict(os.environ, PYTHONPATH=str(folder / "src"), PYTHONDONTWRITEBYTECODE="1")
     subprocess.run([sys.executable, "-m", "unittest", "discover", "-s",
                     str(folder / "tests"), "-v"], cwd=root.resolve(), env=env, check=True)
-
-
-def execute(root, module):
-    folder = discover(root)[module]
-    install(dependencies([folder]))
-    test_module(root, folder)
-
-
-def execute_all(root):
-    root = root.resolve()
-    start = perf_counter()
-    modules = discover(root)
-    # The local bootstrap uses the same pinned YAML dependency. Other module
-    # requirements are installed together, once, if needed.
-    requirements = dependencies(modules.values())
-    if importlib.metadata.version("PyYAML") == "6.0.2":
-        requirements = [r for r in requirements if r != "PyYAML==6.0.2"]
-    install(requirements)
-    failures = []
-    rows = []
-    suites = [("local", root / "_local_root/tests"), *modules.items()]
-    for name, folder in suites:
-        before = perf_counter()
-        status = "success"
-        try:
-            if name == "local":
-                subprocess.run([sys.executable, "-m", "unittest", "discover", "-s",
-                                str(folder), "-v"], cwd=root, check=True)
-            else:
-                test_module(root, folder)
-        except subprocess.CalledProcessError:
-            status = "failure"
-            failures.append(name)
-        rows.append({"suite": name, "status": status, "elapsed_seconds": perf_counter() - before})
-    elapsed = perf_counter() - start
-    output = root / "local-test-results.json"
-    output.write_text(json.dumps({"schema": 1, "elapsed_seconds": elapsed, "suites": rows},
-                                 indent=2) + "\n")
-    print(f"Reference-local CI: {len(rows)} suites on one runner, {elapsed:.3f} s")
-    if failures:
-        raise SystemExit(1)
 
 
 def main():

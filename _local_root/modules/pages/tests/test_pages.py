@@ -7,11 +7,11 @@ import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "_local_root/tools" / (name + ".py"))
+    spec = importlib.util.spec_from_file_location(name, ROOT / "_local_root/modules/pages/src" / (name + ".py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -19,11 +19,6 @@ def load(name):
 
 pages = load("pages")
 publisher = load("publish_pages")
-
-
-def git(path, *args):
-    return subprocess.check_output(["git", "-C", str(path), *args], text=True,
-                                   stderr=subprocess.STDOUT).strip()
 
 
 class PagesTests(unittest.TestCase):
@@ -123,3 +118,8 @@ class PublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MAIN changed"):
                 publisher.publish(repo, site, sha)
             self.assertEqual(first, git(remote, "rev-parse", "refs/heads/gh-pages"))
+
+
+def git(path, *args):
+    return subprocess.check_output(["git", "-C", str(path), *args], text=True,
+                                   stderr=subprocess.STDOUT).strip()

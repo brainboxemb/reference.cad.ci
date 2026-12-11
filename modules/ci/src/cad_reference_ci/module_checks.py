@@ -4,14 +4,36 @@ import argparse
 import json
 from pathlib import Path
 
-from .items import discover_modules, select
+from .items import discover_modules, select, select_affected
 from .roots import load_roots
 from .runner import execute
 
 
+def resolve_plan(repo: Path, changed=None, *, modules=None, product_owned=()) -> dict:
+    """Return affected shared-module checks and one decision per owner."""
+    if modules is None:
+        modules = discover_modules(repo, load_roots(repo))
+    selected, reasons = select_affected(modules, changed, product_owned=product_owned)
+    return {
+        "include": [{"module": item.id} for item in selected],
+        "decisions": [
+            {"subject": f"module:{item.id}",
+             "selected": reasons[item.id] != "MODULE_UNCHANGED",
+             "reason": reasons[item.id]}
+            for item in modules
+        ],
+    }
+
+
 def plan(repo: Path) -> dict:
+    """Retain the existing full module matrix interface."""
+    return {"include": resolve_plan(repo)["include"]}
+
+
+def run(repo: Path, module_ids=None):
+    """Run selected shared modules in one environment."""
     modules = discover_modules(repo, load_roots(repo))
-    return {"include": [{"module": item.id} for item in modules]}
+    execute(select(modules, module_ids))
 
 
 def main():
@@ -20,8 +42,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     discover = commands.add_parser("plan")
     discover.add_argument("--github-output", type=Path)
-    run = commands.add_parser("run")
-    run.add_argument("--module", required=True)
+    execute_parser = commands.add_parser("run")
+    execute_parser.add_argument("--module", required=True)
     args = parser.parse_args()
     if args.command == "plan":
         matrix = plan(args.repository)
@@ -31,8 +53,7 @@ def main():
                 stream.write("matrix=" + json.dumps(matrix, separators=(",", ":")) + "\n")
                 stream.write("count=" + str(len(matrix["include"])) + "\n")
     else:
-        modules = discover_modules(args.repository, load_roots(args.repository))
-        execute(select(modules, (args.module,)))
+        run(args.repository, (args.module,))
 
 
 if __name__ == "__main__":

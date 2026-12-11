@@ -22,12 +22,6 @@ class ResolutionCommand:
     resolution_tree: str
 
 
-def _sha(value: str, label: str) -> str:
-    if not _SHA.fullmatch(value):
-        raise ValueError(f"{label} must be an exact 40-character lowercase SHA")
-    return value
-
-
 def parse_resolution_command(
     command: str,
     resolution_prefix: str = "resolve/",
@@ -112,3 +106,9 @@ def verify_merge_object(
             f"expected {expected_parents}, got {parents}"
         )
     return sha
+
+
+def _sha(value: str, label: str) -> str:
+    if not _SHA.fullmatch(value):
+        raise ValueError(f"{label} must be an exact 40-character lowercase SHA")
+    return value

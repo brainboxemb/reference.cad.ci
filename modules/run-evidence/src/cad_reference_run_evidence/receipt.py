@@ -19,25 +19,27 @@ _PATH = re.compile(r"[A-Za-z0-9._/-]{1,512}")
 _REF = re.compile(r"[A-Za-z0-9._/-]{1,512}")
 
 
-def _require(condition, message):
-    if not condition:
-        raise EvidenceError(message)
-
-
-def _unique(pairs):
-    result = {}
-    for key, value in pairs:
-        _require(key not in result, "duplicate JSON key")
-        result[key] = value
-    return result
-
-
-def _keys(row, fields):
-    _require(isinstance(row, dict) and set(row) == set(fields.split()), "invalid receipt fields")
-
-
-def _ref(value):
-    return isinstance(value, str) and _REF.fullmatch(value) and ".." not in value
+def ingest(records, run, artifact, data):
+    """Attach validated producer-reported values; keep acceptance fields unknown."""
+    row = validate_receipt(decode_archive(data, artifact["digest"]), run)
+    records["producer-receipt.json"] = {
+        "schema": 1, "trust": "producer-reported-not-qualification",
+        "artifact": {k: artifact[k] for k in ("id", "name", "digest", "size_in_bytes", "expires_at")},
+        "receipt": row,
+    }
+    records["configuration.json"] = {
+        "schema": 1, "availability": "producer-reported",
+        "requested": row["requested_configuration"], "effective": None,
+        "reason": "EFFECTIVE_CONFIGURATION_NOT_COLLECTED",
+    }
+    m = records["manifest.json"]
+    m["producer_receipt"] = {"availability": "producer-reported",
+                             "artifact_id": artifact["id"],
+                             "trust": "diagnostic-only"}
+    # Do not silently promote producer claims into verified event/qualification fields.
+    m["missing"] = [field for field in m["missing"] if field != "configuration"]
+    m["missing"].extend(["effective-configuration", "independent-producer-identity-verification"])
+    return records
 
 
 def decode_archive(data, digest, member="receipt.json"):
@@ -152,24 +154,22 @@ def validate_receipt(row, run):
     return row
 
 
-def ingest(records, run, artifact, data):
-    """Attach validated producer-reported values; keep acceptance fields unknown."""
-    row = validate_receipt(decode_archive(data, artifact["digest"]), run)
-    records["producer-receipt.json"] = {
-        "schema": 1, "trust": "producer-reported-not-qualification",
-        "artifact": {k: artifact[k] for k in ("id", "name", "digest", "size_in_bytes", "expires_at")},
-        "receipt": row,
-    }
-    records["configuration.json"] = {
-        "schema": 1, "availability": "producer-reported",
-        "requested": row["requested_configuration"], "effective": None,
-        "reason": "EFFECTIVE_CONFIGURATION_NOT_COLLECTED",
-    }
-    m = records["manifest.json"]
-    m["producer_receipt"] = {"availability": "producer-reported",
-                             "artifact_id": artifact["id"],
-                             "trust": "diagnostic-only"}
-    # Do not silently promote producer claims into verified event/qualification fields.
-    m["missing"] = [field for field in m["missing"] if field != "configuration"]
-    m["missing"].extend(["effective-configuration", "independent-producer-identity-verification"])
-    return records
+def _require(condition, message):
+    if not condition:
+        raise EvidenceError(message)
+
+
+def _unique(pairs):
+    result = {}
+    for key, value in pairs:
+        _require(key not in result, "duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _keys(row, fields):
+    _require(isinstance(row, dict) and set(row) == set(fields.split()), "invalid receipt fields")
+
+
+def _ref(value):
+    return isinstance(value, str) and _REF.fullmatch(value) and ".." not in value

@@ -1,32 +1,36 @@
 # Jobs and task execution
 
-A Job is a resolved Test Plan, not a workflow language. It describes selected owner-local tasks, exact source revision, configuration hashes and scheduling constraints. A Run is a concrete GitHub workflow execution; an attempt is one execution of that Run. A Scenario belongs to the independent test repository and selects a Job and expected results.
+A Job is a resolved plan for an explicit CI action. Its input specifies the action, scheduler and selected tasks. Its plan records the exact source SHA, configuration hashes, project paths, task selection and plan digest. A Scenario belongs to the independent test repository, not to the CI implementation.
+
+## Resolve and execute
 
 ```mermaid
 flowchart LR
-    S[Scenario or product selection] --> J[Resolve Job]
-    J --> P[Immutable Test Plan]
-    P --> M[Local runner]
-    M --> T[Existing owner task runner]
-    T --> R[Task Results]
-    R --> A[Workflow completed]
-    A --> L[Independent LOG collection]
+    A[Job request] --> B[Resolve plan]
+    B --> C[Execute selected tasks]
+    C --> D[Task results]
+    D --> E[Job conclusion]
 ```
 
-The existing CI project root and source unittest runner are reused. The first owner task registry is project-local tasks.yml (schema 1, task ID to exact test filename); build.yml must enable test or explicit job. A job-only fixture is excluded from ordinary host-test discovery, so deliberately failing scenario tasks never run as routine unit tests. Jobs contain selected task IDs, explicit selection reasons and the resulting plan digest, not commands or expected outcomes. The resolver validates ownership and source/configuration identities. Task workers independently re-resolve and compare the Job before executing. Keep all short tasks of a Job on one runner. The local execution helper reuses the existing unittest subprocess runner; independent parallel tasks may execute concurrently on that same machine. No new runner for a skipped task. Legacy matrix evidence is retained for compatibility, not the default execution model. A nonselected task produces a skipped receipt, not a successful test claim. Actual unittest exit status is propagated. Task results carry exact Job digest, source, task ID, status and monotonic elapsed time. An interrupted worker may not produce a receipt; the independent LOG collector owns observed cancelled/skipped GitHub states and missing evidence.
+Call [the Python CI entrypoint](ci.md#python-entrypoint) with the consumer root, project ID, Job ID, request and output directory. The explicit test action selects existing owner-local `test_<name>.py` files. The consumer's build.yml must enable test or job. No task registry or arbitrary command strings are accepted.
 
-The initial interface is limited to exact owner-local Python test files (no arbitrary command strings, task arguments, dependency graph or product adapters). Existing module and project CI behavior remains unchanged. Product build integration and public-safe Job record ingestion are future steps. The test repository exercises this using a minimal root and explicit scenarios. No write permission is granted to the Job execution path.
+Single-root Jobs use their local ci.yml and build.yml; the caller supplies the Job's project ID. Multi-root Jobs use the declared project ID and hash the repository and project configuration. The resolver validates ownership, source and configuration before execution and rechecks the plan after execution.
 
-[CI architecture](ci.md) · [Run evidence](run-evidence.md) · [Current plan](../../notes/plan.md)
+## Scheduling and results
 
-## Completion collection
+| Condition | Behavior |
+| --- | --- |
+| Selected task | Invoke the existing Python test process runner |
+| Unselected task | Write a skipped result; start no process |
+| Process exits successfully | Record success and exit code 0 |
+| Process exits unsuccessfully | Record failure and the positive exit code |
+| Process cannot start | Record failure and exit code 1 |
+| Invalid configuration or changed source | Reject the Job |
 
-The reviewed LOG collector accepts exact completed attempts from CI and Scenario CI only, by workflow path. The default-branch workflow_run listener never executes producer code. It records GitHub-observed metadata even if a Job fails or is cancelled. Scenario artifacts can now be collected in an explicitly read-only diagnostic projection. The collector validates the exact attempt-named archive inventory, source SHA, Job digest, task identities, selection and exit status; it records observed GitHub task step outcomes separately from producer-reported results. Missing or rejected artifacts remain explicit. The public write projection excludes all producer data. LOG itself is excluded to avoid recursion.
+Independent tasks continue after an ordinary process failure. A Job fails if any selected task fails. The local scheduler runs tasks sequentially; local-parallel runs independent tasks concurrently on one runner. Each task writes a result with its Job digest, source, task ID, status, exit code and elapsed time. Interrupted work may lack a result; do not infer a successful completion.
 
-## Performance baseline
+The reference implements only the test action in this explicit Job interface. Product builds and publication require separate owning modules. Historical matrix and registry-bearing records remain readable, but new local execution does not use a task registry or one GitHub runner per task.
 
-Owner correction: planning, execution and verification of short scenarios must share one runner and one setup. Run all finite baseline scenarios as one suite in one workflow attempt. A separate cancellation-only attempt is necessary to observe actual GitHub cancellation; never mix the deliberate wait into the normal performance baseline. Preserve individual scenario outcomes rather than interpreting an expected task failure as an infrastructure failure. Measure setup/queue overhead separately from actual Job planning and task execution. Do not implement workflow logic as inline Python or shell programs.
+## Verification
 
-The single-runner suite retains one bounded archive. LOG reads the grouped plans, receipts and measured suite duration with one artifact download. Individual task outcomes are producer-reported; GitHub observes the suite runner only. The previous matrix evidence format is supported for historical reading. Public LOG publication still excludes producer data pending the publication safety gate.
-
-The reference's own small source test suites likewise share a single runner and environment. The local CI tool owns discovery, dependency setup and test execution; workflow YAML only calls it. This change does not alter consumer CI or independent Pages builds.
+The independent test repository supplies the Job request, mock behavior and expected outcomes. It runs the installed CI implementation, checks its plan and results, and retains a small real-process baseline. Ordered mock responses apply only to sequential execution. See [CI architecture](ci.md) and [LOG design](run-evidence.md) for the execution and completed-run evidence boundaries.

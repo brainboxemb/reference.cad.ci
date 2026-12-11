@@ -1,29 +1,23 @@
-# CI module architecture
+# CI implementation
 
-Candidate multi-root planning based on the existing schema-1 CAD library/catalog root configuration convention. See [system architecture](../../../docs/dhf/architecture/ci.md) and [multi-root design](../../../docs/dhf/architecture/multi-root.md).
+The [CI design](../../../docs/dhf/architecture/ci.md) defines the entrypoint, execution and configuration rules.
 
 | File | Responsibility |
-|---|---|
-| [roots.py](../src/cad_reference_ci/roots.py) | Load root mappings, validate project-local configuration, select affected roots and derive output paths |
-| [__main__.py](../src/cad_reference_ci/__main__.py) | JSON inspection of root plan |
-| [test_roots.py](../tests/test_roots.py) | Positive and negative root planning cases |
+| --- | --- |
+| [ci.py](../src/cad_reference_ci/ci.py) | Top-level Python and CLI entrypoint; compose and verify integrated plans; call isolated execution |
+| [roots.py](../src/cad_reference_ci/roots.py) | Load root mappings and project configuration; select affected roots and output paths |
+| [changes.py](../src/cad_reference_ci/changes.py) | Validate event and checkout identity; read complete changed paths |
+| [policy_checks.py](../src/cad_reference_ci/policy_checks.py) | Compare exact target and candidate durable policy inventories for review and the unchanged-policy gate |
+| [dependencies.py](../src/cad_reference_ci/dependencies.py) | Validate owner-provided dependency graphs and derive deterministic upstream/downstream order |
+| [items.py](../src/cad_reference_ci/items.py) | Discover shared modules and select affected owners using watch and impact |
+| [module_checks.py](../src/cad_reference_ci/module_checks.py) | Plan affected module checks or run configured module tests |
+| [project_checks.py](../src/cad_reference_ci/project_checks.py) | Plan required/requested host scope and run explicit project-local host tests |
+| [consumer_checks.py](../src/cad_reference_ci/consumer_checks.py) | Execute verified consumer selections and retain separate owner receipts |
+| [jobs.py](../src/cad_reference_ci/jobs.py) | Resolve explicit Jobs, schedule selected tasks and write receipts |
+| [runner.py](../src/cad_reference_ci/runner.py) | Install shared dependencies and invoke Python tests |
 
-No product execution, Git diff collection, branch validation or publication in this candidate. The workflow/build owners must feed changed paths, including both sides of renames, and use the selected project roots. Unknown/shared paths conservatively select every project. Full qualification selects all roots explicitly. The existing single-root form remains valid, with unchanged output path.
+The shared-module path discovers all modules by default and installs their combined dependencies once. It attempts every selected module even after a test or process-start failure. The first failure is propagated after the tests finish. The explicit Job path writes separate task results and an aggregate conclusion. Both use the same test process call. Configuration and source validation errors are not treated as ordinary test failures.
 
-## Shared module qualification
+The project host-check entrypoint resolves the plan, records its evidence and runs the selected projects on one runner. It retains the existing plan and per-project result formats. An ordinary process failure does not stop independent projects. The isolated consumer executor uses exact selected owners from a verified PR plan, shares module dependency setup and records per-owner outcomes without reselecting from build.yml. CAD builds and publication are outside the current CI module.
 
-[items.py](../src/cad_reference_ci/items.py) and the module portion of [runner.py](../src/cad_reference_ci/runner.py) are adapted from the pinned SCPF implementation. [module_checks.py](../src/cad_reference_ci/module_checks.py) exposes module discovery and execution to GitHub. Module-local ci.yml files are the inventory; the workflow obtains its matrix from discovery, then runs the existing unittest mechanism in independent jobs with fail-fast disabled. [Module checks](../tests/test_module_checks.py) verify the mapping and runner. This gate intentionally runs all discovered modules until change-selection policy is integrated; no product-root build is claimed.
-
-## Project-local host checks
-
-[project_checks.py](../src/cad_reference_ci/project_checks.py) discovers host unit checks from project-local configuration and calls the same unittest invocation as [runner.py](../src/cad_reference_ci/runner.py). The `plan` command emits the selected host-check matrix and lists roots without a host-test configuration. `run` executes one project using its own source and working directory and writes `build/<scope>/<project>/host-tests.json` even on subprocess failure. [Project checks tests](../tests/test_project_checks.py) exercise actual subprocesses and independent pass/fail evidence. This entrypoint does not execute build tasks, CAD geometry, product dependency installation or publication; no full product qualification is implied. The workflow can schedule separate project jobs without an internal scheduling framework.
-
-Exact-source guard: a project with uncommitted changes cannot produce host qualification evidence for the checked-out SHA. The runner prevents Python bytecode writes and rechecks the product root and HEAD before reporting success. This is a local candidate check, not a durable publication gate.
-
-## Planning evidence
-
-The host-check planner optionally writes a structured producer record using `plan --evidence <new-file>`. Root selection and reason codes come from the same `RepositoryRoots.selection` call that selects work; `resolve_plan` builds the actual matrix and records host-check inclusion/exclusion, consumed configuration values, plan digest and monotonic elapsed time. The CLI records its checkout SHA as a producer identity. This is a host-check plan, not complete repository qualification, and does not infer a CAD result or dump the complete configuration. The independent collector owns later run-attempt binding and trust validation.
-
-## Resolved Jobs
-
-[jobs.py](../src/cad_reference_ci/jobs.py) resolves an explicit owner task selection to an immutable Test Plan, using the existing root model and runner. It emits a GitHub matrix and validates the exact plan again before a worker executes a selected test file. See [Job architecture](../../../docs/dhf/architecture/jobs.md). No internal scheduler or arbitrary command language.
+[Unit Tests](../tests/) verify discovery, selection, the entrypoint, process failures and result recording.

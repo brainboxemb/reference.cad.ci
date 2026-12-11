@@ -6,6 +6,7 @@ from cad_reference_ci.roots import ConfigError, load_roots
 
 
 class RootTests(unittest.TestCase):
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -17,12 +18,6 @@ class RootTests(unittest.TestCase):
                 f"schema: 1\nprofile: {profile}\nroots:\n  source: src\n")
             (root / "build.yml").write_text("schema: 1\ntasks: [test]\n")
         self.config("    lib: lib\n    cad: cad\n    tool: tool\n")
-
-    def config(self, projects=None):
-        data = "schema: 1\nroots:\n  modules: modules\n  output: build\n"
-        if projects is not None:
-            data += "  projects:\n" + projects
-        (self.repo / "ci.yml").write_text(data)
 
     def test_multi_root_discovery(self):
         roots = load_roots(self.repo)
@@ -62,6 +57,20 @@ class RootTests(unittest.TestCase):
         self.assertEqual(".", str(roots.projects[0].path))
         self.assertEqual("build/dev", str(roots.output_path("dev", "default")))
         self.assertEqual(roots.projects, roots.affected(["src/example.py"]))
+        self.assertEqual(((), {"default": "ROOT_UNCHANGED"}), roots.selection([]))
+
+    def test_explicit_single_root_profile(self):
+        consumer = self.repo / "lib"
+        roots = load_roots(consumer)
+        self.assertFalse(roots.multi)
+        self.assertEqual(("default", ".", "library"),
+                         (roots.projects[0].id, str(roots.projects[0].path),
+                          roots.projects[0].profile))
+        self.assertEqual("build/test", str(roots.output_path("test", "default")))
+        self.assertEqual(((), {"default": "ROOT_UNCHANGED"}), roots.selection([]))
+        (consumer / "build.yml").write_text("schema: 1\ntasks: []\n")
+        with self.assertRaises(ConfigError):
+            load_roots(consumer)
 
     def test_invalid_and_overlapping_roots(self):
         for mapping in ("    lib: ../outside\n", "    lib: /absolute\n",
@@ -94,3 +103,9 @@ class RootTests(unittest.TestCase):
         self.config("    lib: alias\n")
         with self.assertRaises(ConfigError):
             load_roots(self.repo)
+
+    def config(self, projects=None):
+        data = "schema: 1\nroots:\n  modules: modules\n  output: build\n"
+        if projects is not None:
+            data += "  projects:\n" + projects
+        (self.repo / "ci.yml").write_text(data)

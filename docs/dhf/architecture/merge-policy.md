@@ -20,6 +20,8 @@ Candidate baseline from SCPF. This section applies to distributed integrated con
 | exp → main | Forbidden |
 | Unknown, generated or fork source | Reject unless explicitly approved |
 
+The shared Python route eligibility function `route_for_ci` accepts already validated event evidence and applies the same integrated PR branch pairs as `merge_method`. It rejects foreign repositories; push and manual dispatch are limited to permanent branches. An explicit reference-local mode permits issue-to-main PRs and main push/dispatch only for that mode. This is a read-only test route decision: governance/release path constraints, actor authorization, green evidence and merge state still belong to the separate merge gate. Candidate branch metadata cannot grant additional integrated routes.
+
 Owner-authorized /merge checks actor, PR state, branch pair, exact head and required green evidence. No direct API merge or auto-merge fallback. /merge-resolved is restricted to conflicted permanent branch PRs with separate reviewed exact-tree evidence; test before enabling. No shared branch rebase or force push.
 
 Cleanup after merge and authorized /cleanup-branches sweep. Verify exact head identity, merged PR evidence and absence of open work/newer unmerged commits. Squash requires PR evidence, not ancestry alone. Protect main, dev, exp, build and build/*, doc and doc/*, gh-pages, log and log/*, snapshots and declared permanent refs. Never delete fork or unknown branches. Idempotent sweep; report failures and skipped refs. Check GitHub token-trigger semantics. Generated TEST retention is separate.

@@ -1,0 +1,68 @@
+"""Order owner-defined work without owning its inventory or selection policy."""
+
+from graphlib import CycleError, TopologicalSorter
+from heapq import heappop, heappush
+
+from .roots import ConfigError
+
+
+def prerequisite_order(needs, selected):
+    """Expand selected IDs upstream, returning a stable prerequisite-first order."""
+    graph, ordered = _validate(needs)
+    included = _selection(graph, selected)
+    pending = list(included)
+    while pending:
+        for dependency in graph[pending.pop()]:
+            if dependency not in included:
+                included.add(dependency)
+                pending.append(dependency)
+    return tuple(name for name in ordered if name in included)
+
+
+def dependent_order(needs, changed):
+    """Expand explicit impact seeds downstream, without adding upstream work."""
+    graph, ordered = _validate(needs)
+    impacted = _selection(graph, changed)
+    for name in ordered:
+        if any(dependency in impacted for dependency in graph[name]):
+            impacted.add(name)
+    return tuple(name for name in ordered if name in impacted)
+
+
+def _validate(needs):
+    if not isinstance(needs, dict):
+        raise ConfigError("dependency graph must be a mapping")
+    graph = {}
+    for name, required in needs.items():
+        if (not isinstance(name, str) or not name
+                or not isinstance(required, (list, tuple))
+                or not all(isinstance(item, str) and item for item in required)
+                or len(set(required)) != len(required)):
+            raise ConfigError(f"invalid dependency declaration: {name!r}")
+        graph[name] = tuple(required)
+    for name, required in graph.items():
+        if any(item not in graph for item in required):
+            raise ConfigError(f"unknown prerequisite: {name}")
+    sorter = TopologicalSorter(graph)
+    try:
+        sorter.prepare()
+    except CycleError as exc:
+        raise ConfigError("cyclic dependency graph") from exc
+    position = {name: index for index, name in enumerate(graph)}
+    ready = []
+    ordered = []
+    while sorter.is_active():
+        for name in sorter.get_ready():
+            heappush(ready, (position[name], name))
+        _, name = heappop(ready)
+        ordered.append(name)
+        sorter.done(name)
+    return graph, ordered
+
+
+def _selection(graph, selected):
+    if (not isinstance(selected, (list, tuple))
+            or not all(isinstance(name, str) and name in graph for name in selected)
+            or len(set(selected)) != len(selected)):
+        raise ConfigError("invalid or unknown dependency selection")
+    return set(selected)

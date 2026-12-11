@@ -31,34 +31,6 @@ _OUTCOME = {"success", "failure", "cancelled", "skipped", "timed_out", "action_r
             "neutral", "stale", "startup_failure"}
 
 
-def public_record(repository, run_id, attempt, run, jobs, *, jobs_complete=True):
-    """Allowlist API values. No PR-supplied branch names or arbitrary messages."""
-    records = normalize(repository, run_id, attempt, run, jobs,
-                        raw_logs={"observed": False, "retained": False,
-                                  "reason": "PUBLIC_METADATA_ONLY"},
-                        jobs_complete=jobs_complete)
-    manifest = records["manifest.json"]
-    manifest["head_ref"] = None
-    manifest["pr_association"] = None
-    manifest["event"] = manifest["event"] if manifest["event"] in _EVENT else "other"
-    for row in records["timing.json"]["jobs"] + records["results.json"]["jobs"]:
-        if row["status"] not in _STATE:
-            row["status"] = None
-        if row["conclusion"] not in _OUTCOME:
-            row["conclusion"] = None
-    # Normalize timestamps to UTC or null, never retain arbitrary strings.
-    timing = records["timing.json"]
-    for row, fields in [(timing, ("attempt_started_at", "attempt_updated_at"))] + [
-            (row, ("created_at", "started_at", "completed_at")) for row in timing["jobs"]]:
-        for field in fields:
-            value = utc(row[field])
-            row[field] = value.isoformat().replace("+00:00", "Z") if value is not None else None
-    # The source API timestamps, identities, numeric counts and known enums
-    # remain. Producer receipt, configuration, decisions and logs stay out.
-    manifest["publication_profile"] = "github-observed-metadata-only"
-    return records
-
-
 class RemoteArchive:
     """Append to one exact remote LOG ref with the CBPF lease pattern."""
 
@@ -69,21 +41,6 @@ class RemoteArchive:
         scope_mapping(self.scopes)
         if not isinstance(remote, str) or not remote or remote.startswith("-"):
             raise EvidenceError("invalid archive remote")
-
-    def _invoke(self, repo, *args):
-        return subprocess.run(["git", "-C", str(repo), *args],
-                              env=self.env, capture_output=True, check=False)
-
-    def _head(self, repo):
-        result = self._invoke(repo, "ls-remote", "--refs", self.remote, _REF)
-        if result.returncode:
-            raise EvidenceError("cannot read remote LOG ref")
-        if not result.stdout:
-            return None
-        fields = result.stdout.decode("ascii").strip().split()
-        if len(fields) != 2 or not _SHA.fullmatch(fields[0]) or fields[1] != _REF:
-            raise EvidenceError("invalid remote LOG ref")
-        return fields[0]
 
     def append(self, folder, *, retries=3):
         if type(retries) is not int or not 1 <= retries <= 5:
@@ -119,22 +76,29 @@ class RemoteArchive:
                     raise EvidenceError("remote LOG update denied or failed")
         raise EvidenceError("remote LOG ref moved too often; bounded retry exhausted")
 
+    def _invoke(self, repo, *args):
+        return subprocess.run(["git", "-C", str(repo), *args],
+                              env=self.env, capture_output=True, check=False)
 
-def require_completion_event(env, event, repository, run_id, attempt, revision):
-    """Bind the write request to the actual trusted workflow_run delivery."""
-    if (env.get("GITHUB_EVENT_NAME") != "workflow_run"
-            or env.get("GITHUB_REF") != "refs/heads/main"
-            or env.get("GITHUB_REPOSITORY") != repository
-            or env.get("GITHUB_WORKFLOW_REF") != repository + "/.github/workflows/log.yml@refs/heads/main"):
-        raise EvidenceError("publication requires trusted main completion workflow")
-    row = event.get("workflow_run") or {}
-    if (event.get("action") != "completed" or row.get("status") != "completed"
-            or row.get("id") != run_id or row.get("run_attempt") != attempt
-            or row.get("path") not in _WORKFLOWS
-            or (event.get("repository") or {}).get("full_name") != repository
-            or (row.get("repository") or {}).get("full_name") != repository
-            or not _SHA.fullmatch(revision)):
-        raise EvidenceError("completion delivery does not match publication request")
+    def _head(self, repo):
+        result = self._invoke(repo, "ls-remote", "--refs", self.remote, _REF)
+        if result.returncode:
+            raise EvidenceError("cannot read remote LOG ref")
+        if not result.stdout:
+            return None
+        fields = result.stdout.decode("ascii").strip().split()
+        if len(fields) != 2 or not _SHA.fullmatch(fields[0]) or fields[1] != _REF:
+            raise EvidenceError("invalid remote LOG ref")
+        return fields[0]
+
+
+def collect_public(client, repository, run_id, attempt, *, collect_job=False,
+                   collect_reference=False):
+    """Retain the existing read-only collector interface."""
+    metadata, diagnostics = collect_projections(
+        client, repository, run_id, attempt, collect_job=collect_job,
+        collect_reference=collect_reference)
+    return diagnostics if diagnostics is not None else metadata
 
 
 def collect_projections(client, repository, run_id, attempt, *, collect_job=False,
@@ -178,13 +142,32 @@ def collect_projections(client, repository, run_id, attempt, *, collect_job=Fals
     return records, diagnostics
 
 
-def collect_public(client, repository, run_id, attempt, *, collect_job=False,
-                   collect_reference=False):
-    """Retain the existing read-only collector interface."""
-    metadata, diagnostics = collect_projections(
-        client, repository, run_id, attempt, collect_job=collect_job,
-        collect_reference=collect_reference)
-    return diagnostics if diagnostics is not None else metadata
+def public_record(repository, run_id, attempt, run, jobs, *, jobs_complete=True):
+    """Allowlist API values. No PR-supplied branch names or arbitrary messages."""
+    records = normalize(repository, run_id, attempt, run, jobs,
+                        raw_logs={"observed": False, "retained": False,
+                                  "reason": "PUBLIC_METADATA_ONLY"},
+                        jobs_complete=jobs_complete)
+    manifest = records["manifest.json"]
+    manifest["head_ref"] = None
+    manifest["pr_association"] = None
+    manifest["event"] = manifest["event"] if manifest["event"] in _EVENT else "other"
+    for row in records["timing.json"]["jobs"] + records["results.json"]["jobs"]:
+        if row["status"] not in _STATE:
+            row["status"] = None
+        if row["conclusion"] not in _OUTCOME:
+            row["conclusion"] = None
+    # Normalize timestamps to UTC or null, never retain arbitrary strings.
+    timing = records["timing.json"]
+    for row, fields in [(timing, ("attempt_started_at", "attempt_updated_at"))] + [
+            (row, ("created_at", "started_at", "completed_at")) for row in timing["jobs"]]:
+        for field in fields:
+            value = utc(row[field])
+            row[field] = value.isoformat().replace("+00:00", "Z") if value is not None else None
+    # The source API timestamps, identities, numeric counts and known enums
+    # remain. Producer receipt, configuration, decisions and logs stay out.
+    manifest["publication_profile"] = "github-observed-metadata-only"
+    return records
 
 
 def append_metadata(publisher, metadata, revision):
@@ -194,6 +177,23 @@ def append_metadata(publisher, metadata, revision):
     with tempfile.TemporaryDirectory(prefix="log-public-") as tmp:
         folder = write_candidate(Path(tmp), metadata, revision)
         return publisher.append(folder)
+
+
+def require_completion_event(env, event, repository, run_id, attempt, revision):
+    """Bind the write request to the actual trusted workflow_run delivery."""
+    if (env.get("GITHUB_EVENT_NAME") != "workflow_run"
+            or env.get("GITHUB_REF") != "refs/heads/main"
+            or env.get("GITHUB_REPOSITORY") != repository
+            or env.get("GITHUB_WORKFLOW_REF") != repository + "/.github/workflows/log.yml@refs/heads/main"):
+        raise EvidenceError("publication requires trusted main completion workflow")
+    row = event.get("workflow_run") or {}
+    if (event.get("action") != "completed" or row.get("status") != "completed"
+            or row.get("id") != run_id or row.get("run_attempt") != attempt
+            or row.get("path") not in _WORKFLOWS
+            or (event.get("repository") or {}).get("full_name") != repository
+            or (row.get("repository") or {}).get("full_name") != repository
+            or not _SHA.fullmatch(revision)):
+        raise EvidenceError("completion delivery does not match publication request")
 
 
 def require_collector_checkout(revision):

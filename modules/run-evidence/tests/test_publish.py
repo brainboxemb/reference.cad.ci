@@ -12,6 +12,7 @@ from test_record import REPO, SHA, attempt
 
 
 class RemoteArchiveTests(unittest.TestCase):
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -19,11 +20,6 @@ class RemoteArchiveTests(unittest.TestCase):
         self.remote = self.root / "remote.git"
         subprocess.run(["git", "init", "--bare", "-q", str(self.remote)], check=True)
         self.publisher = RemoteArchive(str(self.remote))
-
-    def record(self, run_id=123, **changes):
-        run = attempt(id=run_id, **changes)
-        rows = public_record(REPO, run_id, 1, run, [])
-        return write_candidate(self.root / f"staging-{run_id}", rows, SHA)
 
     def test_public_projection_excludes_branch_text_and_producer_data(self):
         run = attempt(head_branch="private-branch-text", pull_requests=[])
@@ -274,3 +270,8 @@ class RemoteArchiveTests(unittest.TestCase):
             require_collector_checkout(SHA)
             with self.assertRaises(EvidenceError):
                 require_collector_checkout("b" * 40)
+
+    def record(self, run_id=123, **changes):
+        run = attempt(id=run_id, **changes)
+        rows = public_record(REPO, run_id, 1, run, [])
+        return write_candidate(self.root / f"staging-{run_id}", rows, SHA)

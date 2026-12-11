@@ -16,15 +16,8 @@ from cad_reference_run_evidence.record import EvidenceError
 from test_record import REPO, SHA, attempt
 
 
-def zipped(files):
-    out = io.BytesIO()
-    with ZipFile(out, "w") as archive:
-        for path, content in files.items():
-            archive.writestr(path, json.dumps(content))
-    return out.getvalue()
-
-
 class JobEvidenceTests(unittest.TestCase):
+
     def setUp(self):
         self.run = attempt(path=".github/workflows/scenario.yml", event="workflow_dispatch",
                            head_branch="main", pull_requests=[])
@@ -71,20 +64,44 @@ class JobEvidenceTests(unittest.TestCase):
         self.client.artifacts.return_value = self.artifacts
         self.client.download_receipt.side_effect = lambda a: self.payloads[a["id"]]
 
-    def result(self, ident, status):
-        return {"schema": 1, "kind": "task-result", "source_sha": SHA,
-                "job_id": "skipped", "project": "minimal", "plan_sha256": self.job["plan_sha256"],
-                "task_id": ident, "status": status, "exit_code": 0, "elapsed_seconds": 0.125}
+    def test_standalone_consumer_plan_and_legacy_plan(self):
+        self.assertEqual(self.job, validate_plan(self.plan, self.run)[0])
+        standalone = copy.deepcopy(self.plan)
+        job = standalone["job.json"]
+        job["owner"] = {"root": ".", "source": "src", "tests": "tests"}
+        job["configuration"] = {name: "a" * 64 for name in
+                                ("ci.yml", "build.yml", "tasks.yml")}
+        job.pop("plan_sha256")
+        job["plan_sha256"] = hashlib.sha256(json.dumps(
+            job, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.assertEqual(job, validate_plan(standalone, self.run)[0])
+        job["owner"]["source"] = "../src"
+        with self.assertRaises(EvidenceError):
+            validate_plan(standalone, self.run)
 
-    def add(self, name, files):
-        raw = zipped(files)
-        ident = len(self.artifacts) + 1
-        self.payloads[ident] = raw
-        self.artifacts.append({"id": ident, "name": name, "expired": False,
-            "digest": "sha256:" + hashlib.sha256(raw).hexdigest(),
-            "size_in_bytes": len(raw), "expires_at": "2027-03-10T00:00:00Z",
-            "workflow_run": {"id": 123, "repository_id": 42, "head_repository_id": 42,
-                             "head_sha": SHA, "head_branch": "main"}})
+    def test_registry_free_plans_and_historical_compatibility(self):
+        self.assertEqual(self.job, validate_plan(self.plan, self.run)[0])
+        for standalone in (False, True):
+            with self.subTest(standalone=standalone):
+                data = copy.deepcopy(self.plan)
+                job = data["job.json"]
+                if standalone:
+                    job["owner"] = {"root": ".", "source": "src", "tests": "tests"}
+                    job["configuration"] = {name: "a" * 64 for name in ("ci.yml", "build.yml")}
+                else:
+                    job["configuration"].pop("roots/minimal/tasks.yml")
+                for task in job["tasks"]:
+                    task["test"] = f"test_{task['task']}.py"
+                def rehash():
+                    job.pop("plan_sha256", None)
+                    job["plan_sha256"] = hashlib.sha256(json.dumps(
+                        job, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                rehash()
+                self.assertEqual(job, validate_plan(data, self.run)[0])
+                job["tasks"][0]["test"] = "test_unrelated.py"
+                rehash()
+                with self.assertRaises(EvidenceError):
+                    validate_plan(data, self.run)
 
     def test_read_only_plan_results_and_observed_skipped_step(self):
         records = collect_public(self.client, REPO, 123, 1, collect_job=True)
@@ -185,7 +202,6 @@ class JobEvidenceTests(unittest.TestCase):
         with self.assertRaises(EvidenceError):
             validate_result(row, self.job, self.job["tasks"][0])
 
-
     def test_grouped_suite_reads_one_artifact_without_inventing_task_jobs(self):
         plan = copy.deepcopy(self.job)
         plan["execution"]["scheduler"] = "local"
@@ -216,3 +232,26 @@ class JobEvidenceTests(unittest.TestCase):
         self.add("scenario-suite-123-a1", bundle)
         rejected = collect_public(self.client, REPO, 123, 1, collect_job=True)
         self.assertEqual("rejected-or-unavailable", rejected["manifest.json"]["job_plan"]["availability"])
+
+    def result(self, ident, status):
+        return {"schema": 1, "kind": "task-result", "source_sha": SHA,
+                "job_id": "skipped", "project": "minimal", "plan_sha256": self.job["plan_sha256"],
+                "task_id": ident, "status": status, "exit_code": 0, "elapsed_seconds": 0.125}
+
+    def add(self, name, files):
+        raw = zipped(files)
+        ident = len(self.artifacts) + 1
+        self.payloads[ident] = raw
+        self.artifacts.append({"id": ident, "name": name, "expired": False,
+            "digest": "sha256:" + hashlib.sha256(raw).hexdigest(),
+            "size_in_bytes": len(raw), "expires_at": "2027-03-10T00:00:00Z",
+            "workflow_run": {"id": 123, "repository_id": 42, "head_repository_id": 42,
+                             "head_sha": SHA, "head_branch": "main"}})
+
+
+def zipped(files):
+    out = io.BytesIO()
+    with ZipFile(out, "w") as archive:
+        for path, content in files.items():
+            archive.writestr(path, json.dumps(content))
+    return out.getvalue()

@@ -20,26 +20,8 @@ from cad_model_merge_policy.policy import (
     is_main_governance,
     is_permanent_merge,
     merge_method,
+    route_for_ci,
 )
-
-
-def workflow_run(
-    run_id,
-    status,
-    conclusion,
-    created_at,
-    *prs,
-    path=".github/workflows/ci.yml",
-):
-    return {
-        "id": run_id,
-        "event": "pull_request",
-        "path": path,
-        "status": status,
-        "conclusion": conclusion,
-        "created_at": created_at,
-        "pull_requests": [{"number": number} for number in prs],
-    }
 
 
 class MergePolicyTests(unittest.TestCase):
@@ -60,6 +42,55 @@ class MergePolicyTests(unittest.TestCase):
     def test_closed_unmerged_pull_request_is_rejected(self):
         with self.assertRaisesRegex(MergePolicyError, "closed without merge"):
             merge_required({"state": "closed", "merged": False})
+
+    def test_ci_route_uses_integrated_pairs_and_separate_local_policy(self):
+        evidence = {"event": "pull_request", "repository_id": 1,
+                    "source_repository_id": 1, "source_branch": "issue/10",
+                    "target_branch": "main", "draft": True}
+        self.assertEqual("reference-local",
+                         route_for_ci(evidence, reference_local=True)["policy"])
+        with self.assertRaises(MergePolicyError):
+            route_for_ci(evidence)
+        for head, base, expected in (
+                ("issue/10", "dev", "temporary"), ("feature/10", "exp", "temporary"),
+                ("dev", "main", "permanent"), ("exp", "dev", "permanent"),
+                ("docs/10", "main", "governance"), ("release/v1", "main", "release")):
+            with self.subTest(head=head, base=base):
+                self.assertEqual(expected, route_for_ci(dict(
+                    evidence, source_branch=head, target_branch=base))["kind"])
+        for head, base in (("exp", "main"), ("main", "exp"), ("build/dev", "dev")):
+            with self.subTest(head=head, base=base), self.assertRaises(MergePolicyError):
+                route_for_ci(dict(evidence, source_branch=head, target_branch=base))
+        with self.assertRaisesRegex(MergePolicyError, "foreign"):
+            route_for_ci(dict(evidence, source_repository_id=2))
+
+    def test_ci_config_can_only_restrict_existing_routes(self):
+        evidence = {"event": "pull_request", "repository_id": 1,
+                    "source_repository_id": 1, "source_branch": "issue/10",
+                    "target_branch": "dev", "draft": False}
+        branches = {"stable": "main", "development": "dev", "experimental": "exp",
+                    "temporary_prefixes": ["issue/"]}
+        self.assertEqual("temporary", route_for_ci(evidence, branches=branches)["kind"])
+        with self.assertRaisesRegex(MergePolicyError, "prefix"):
+            route_for_ci(dict(evidence, source_branch="fix/10"), branches=branches)
+        with self.assertRaises(MergePolicyError):
+            route_for_ci(dict(evidence, source_branch="custom/10"),
+                         branches=dict(branches, temporary_prefixes=["custom/"]))
+        with self.assertRaisesRegex(MergePolicyError, "branch roles"):
+            route_for_ci(evidence, branches=dict(branches, stable="stable"))
+
+    def test_ci_branch_events_require_permanent_branch(self):
+        for event in ("push", "workflow_dispatch"):
+            for branch in ("main", "dev", "exp"):
+                evidence = {"event": event, "repository_id": 1, "source_repository_id": 1,
+                            "source_branch": branch, "target_branch": None}
+                with self.subTest(event=event, branch=branch):
+                    self.assertEqual("permanent", route_for_ci(evidence)["kind"])
+                    with self.assertRaises(MergePolicyError):
+                        route_for_ci(dict(evidence, source_branch="issue/10"))
+                    if branch != "main":
+                        with self.assertRaises(MergePolicyError):
+                            route_for_ci(evidence, reference_local=True)
 
     def test_feature_to_dev_is_squash(self):
         self.assertEqual(merge_method(head="issue/10-change", base="dev"), "squash")
@@ -513,6 +544,25 @@ class MergePolicyTests(unittest.TestCase):
             method="POST",
             body={"ref": "dev"},
         )
+
+
+def workflow_run(
+    run_id,
+    status,
+    conclusion,
+    created_at,
+    *prs,
+    path=".github/workflows/ci.yml",
+):
+    return {
+        "id": run_id,
+        "event": "pull_request",
+        "path": path,
+        "status": status,
+        "conclusion": conclusion,
+        "created_at": created_at,
+        "pull_requests": [{"number": number} for number in prs],
+    }
 
 
 if __name__ == "__main__":

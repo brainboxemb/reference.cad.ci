@@ -8,51 +8,39 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import sys
 from time import perf_counter
 from concurrent.futures import ThreadPoolExecutor
 
-from .roots import ConfigError, _ID, contained, load_roots, mapping, relative
-from .runner import execute_python_tests
+from .roots import ConfigError, ProjectRoot, _ID, contained, load_roots, mapping, relative
+from . import runner
 
 _SHA = re.compile(r"[0-9a-f]{40}")
 _PATTERN = re.compile(r"test_[a-zA-Z0-9_]+\.py")
 
 
-def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
-                                     allow_nan=False).encode()).hexdigest()
-
-
-def source_sha(repo):
-    value = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"],
-                                    text=True).strip()
-    if not _SHA.fullmatch(value):
-        raise ConfigError("expected exact source revision")
-    return value
-
-
-def clean(repo, project):
-    value = subprocess.check_output(
-        ["git", "-C", str(repo), "status", "--porcelain=v1", "--untracked-files=all",
-         "--", str(project.path), "ci.yml"], text=True)
-    if value:
-        raise ConfigError("project or repository configuration is not clean")
-
-
 def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
-    if scheduler not in {"local", "local-parallel", "github-matrix"}:
-        raise ConfigError("unsupported Job scheduler")
     """Resolve explicit task IDs to owner-local Python test selections.
 
     requested is a sequence of {"id", "task", "selected"} objects, provided by
-    the caller. The task registry is project-owned; no commands in Job data.
+    the caller. Task names select existing unittest files by their test_<name>.py name;
+    no additional task registry or commands in Job data.
     """
+    if scheduler not in {"local", "local-parallel", "github-matrix"}:
+        raise ConfigError("unsupported Job scheduler")
     repo = repo.resolve()
     roots = load_roots(repo)
-    project = next((p for p in roots.projects if p.id == project_id), None)
+    if roots.multi:
+        project = next((p for p in roots.projects if p.id == project_id), None)
+    else:
+        profile = roots.projects[0].profile
+        if (not isinstance(project_id, str) or not _ID.fullmatch(project_id)
+                or profile is None):
+            raise ConfigError("Job requires a configured consumer profile")
+        project = ProjectRoot(project_id, PurePosixPath("."), profile)
     if project is None or project.profile is None:
         raise ConfigError("Job requires a configured project root")
     if not isinstance(job_id, str) or not _ID.fullmatch(job_id) or len(job_id) > 80:
@@ -65,10 +53,6 @@ def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
     build = mapping(root / "build.yml")
     if not {"test", "job"}.intersection(build["tasks"]):
         raise ConfigError("test or explicit job task is not enabled for project")
-    registry_path = contained(repo, project.path / "tasks.yml")
-    registry = mapping(registry_path)
-    if set(registry) != {"schema", "tasks"} or not isinstance(registry["tasks"], dict):
-        raise ConfigError("invalid owner task registry")
     source = contained(repo, project.path / relative(config["roots"]["source"]))
     tests = contained(repo, project.path / relative(config["roots"]["tests"]))
     if not source.is_dir() or not tests.is_dir():
@@ -83,24 +67,22 @@ def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
                 or not _ID.fullmatch(task) or type(selected) is not bool):
             raise ConfigError("invalid or duplicate task ID")
         ids.add(ident)
-        definition = registry["tasks"].get(task)
-        if (not isinstance(definition, dict) or set(definition) != {"test"}
-                or not isinstance(definition["test"], str)
-                or not _PATTERN.fullmatch(definition["test"])):
-            raise ConfigError(f"unknown or unsupported owner task: {task}")
-        test_file = contained(repo, project.path / relative(config["roots"]["tests"]) / definition["test"])
-        if not test_file.is_file():
-            raise ConfigError(f"owner test missing: {task}")
+        filename = f"test_{task}.py"
+        if not _PATTERN.fullmatch(filename):
+            raise ConfigError(f"invalid owner test name: {task}")
+        test_file = contained(repo, project.path / relative(config["roots"]["tests"]) / filename)
+        if not test_file.is_file() or not test_file.resolve().is_relative_to(tests.resolve()):
+            raise ConfigError(f"owner test missing or outside test root: {task}")
         tasks.append({"id": ident, "task": task, "selected": selected,
                       "reason": "REQUESTED" if selected else "NOT_REQUESTED",
-                      "test": definition["test"]})
+                      "test": filename})
     data = {"schema": 1, "kind": "job-plan", "id": job_id, "project": project_id,
             "source_sha": source_sha(repo),
             "owner": {"root": project.path.as_posix(),
                       "source": source.relative_to(repo).as_posix(),
                       "tests": tests.relative_to(repo).as_posix()},
             "configuration": {p.relative_to(repo).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-                              for p in (repo / "ci.yml", root / "ci.yml", root / "build.yml", registry_path)},
+                              for p in (repo / "ci.yml", root / "ci.yml", root / "build.yml")},
             "execution": {"scheduler": scheduler, "fail_fast": False}, "tasks": tasks}
     return {**data, "plan_sha256": digest(data)}
 
@@ -117,57 +99,6 @@ def verify(repo, job):
     if actual != job:
         raise ConfigError("Job plan does not match exact source or configuration")
     return actual
-
-
-def matrix(job):
-    # Include explicitly skipped tasks so GitHub records their skipped step.
-    return {"include": [{"task_id": row["id"], "selected": row["selected"]}
-                        for row in job["tasks"]]}
-
-
-def write_new(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x", encoding="utf-8") as stream:
-        json.dump(value, stream, sort_keys=True, indent=2, allow_nan=False)
-        stream.write("\n")
-
-
-def execute_task(repo, job, task_id, output):
-    repo = repo.resolve()
-    verify(repo, job)
-    code = _execute_task(repo, job, task_id, output)
-    verify(repo, job)
-    return code
-
-
-def _execute_task(repo, job, task_id, output):
-    task = next((t for t in job["tasks"] if t["id"] == task_id), None)
-    if task is None:
-        raise ConfigError("task not present in Job")
-    if output.exists():
-        raise ConfigError("task receipt already exists")
-    start = perf_counter()
-    status, code = "failure", 1
-    try:
-        if not task["selected"]:
-            status, code = "skipped", 0
-        else:
-            owner = job["owner"]
-            try:
-                execute_python_tests(contained(repo, relative(owner["source"])),
-                                     contained(repo, relative(owner["tests"])),
-                                     cwd=contained(repo, relative(owner["root"])), pattern=task["test"])
-            except subprocess.CalledProcessError as exc:
-                code = exc.returncode if exc.returncode > 0 else 1
-            else:
-                status, code = "success", 0
-    finally:
-        write_new(output, {"schema": 1, "kind": "task-result", "source_sha": job["source_sha"],
-                           "job_id": job["id"], "project": job["project"],
-                           "plan_sha256": job["plan_sha256"], "task_id": task_id,
-                           "status": status, "exit_code": code,
-                           "elapsed_seconds": perf_counter() - start})
-    return code
 
 
 def execute_job(repo, job, output):
@@ -196,6 +127,48 @@ def execute_job(repo, job, output):
             "elapsed_seconds": perf_counter() - start}
 
 
+def execute_task(repo, job, task_id, output):
+    repo = repo.resolve()
+    verify(repo, job)
+    code = _execute_task(repo, job, task_id, output)
+    verify(repo, job)
+    return code
+
+
+def matrix(job):
+    # Include explicitly skipped tasks so GitHub records their skipped step.
+    return {"include": [{"task_id": row["id"], "selected": row["selected"]}
+                        for row in job["tasks"]]}
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                     allow_nan=False).encode()).hexdigest()
+
+
+def source_sha(repo):
+    value = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"],
+                                    text=True).strip()
+    if not _SHA.fullmatch(value):
+        raise ConfigError("expected exact source revision")
+    return value
+
+
+def clean(repo, project):
+    value = subprocess.check_output(
+        ["git", "-C", str(repo), "status", "--porcelain=v1", "--untracked-files=all",
+         "--", str(project.path), "ci.yml"], text=True)
+    if value:
+        raise ConfigError("project or repository configuration is not clean")
+
+
+def write_new(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(value, stream, sort_keys=True, indent=2, allow_nan=False)
+        stream.write("\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository", type=Path, default=Path("."))
@@ -222,6 +195,40 @@ def main():
         return 0
     return execute_task(args.repository, json.loads(args.job.read_text(encoding="utf-8")),
                         args.task, args.output)
+
+
+def _execute_task(repo, job, task_id, output):
+    task = next((t for t in job["tasks"] if t["id"] == task_id), None)
+    if task is None:
+        raise ConfigError("task not present in Job")
+    if output.exists():
+        raise ConfigError("task receipt already exists")
+    start = perf_counter()
+    status, code = "failure", 1
+    try:
+        if not task["selected"]:
+            status, code = "skipped", 0
+        else:
+            owner = job["owner"]
+            source = contained(repo, relative(owner["source"]))
+            tests = contained(repo, relative(owner["tests"]))
+            cwd = repo if owner["root"] == "." else contained(repo, relative(owner["root"]))
+            try:
+                runner.execute_python_tests(source, tests, cwd=cwd, pattern=task["test"])
+            except subprocess.CalledProcessError as exc:
+                code = exc.returncode if exc.returncode > 0 else 1
+            except OSError as exc:
+                print(f"Task {task_id} could not start: {exc}", file=sys.stderr, flush=True)
+                code = 1
+            else:
+                status, code = "success", 0
+    finally:
+        write_new(output, {"schema": 1, "kind": "task-result", "source_sha": job["source_sha"],
+                           "job_id": job["id"], "project": job["project"],
+                           "plan_sha256": job["plan_sha256"], "task_id": task_id,
+                           "status": status, "exit_code": code,
+                           "elapsed_seconds": perf_counter() - start})
+    return code
 
 
 if __name__ == "__main__":

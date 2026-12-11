@@ -14,32 +14,7 @@ BASE = "b" * 40
 RAW = {"observed": True, "retained": False, "size": 20, "sha256": "c" * 64}
 
 
-def attempt(**changes):
-    return {
-        "id": 123, "run_attempt": 1, "repository": {"id": 42, "full_name": REPO},
-        "head_repository": {"id": 42}, "head_sha": SHA,
-        "head_branch": "issue/8", "path": ".github/workflows/ci.yml",
-        "event": "pull_request", "status": "completed", "conclusion": "success",
-        "created_at": "2026-12-10T13:51:34Z",
-        "run_started_at": "2026-12-10T13:51:36Z",
-        "updated_at": "2026-12-10T13:52:03Z",
-        "pull_requests": [{"number": 8, "head": {"ref": "issue/8", "sha": SHA, "repo": {"id": 42}},
-                           "base": {"ref": "dev", "sha": BASE, "repo": {"id": 42}}}],
-        **changes,
-    }
-
-
-def job(id, start, end, **changes):
-    return {"id": id, "run_id": 123, "run_attempt": 1, "status": "completed",
-            "conclusion": "success", "created_at": start, "started_at": start,
-            "completed_at": end, **changes}
-
-
 class RecordTests(unittest.TestCase):
-    def record(self, run=None, jobs=(), **kwargs):
-        run = attempt() if run is None else run
-        return normalize(REPO, 123, run["run_attempt"], run, jobs,
-                         raw_logs=kwargs.pop("raw_logs", RAW), **kwargs)
 
     def test_pr_name_and_exact_identity(self):
         record = self.record()
@@ -148,3 +123,29 @@ class RecordTests(unittest.TestCase):
         manifest = self.record(run)["manifest.json"]
         self.assertEqual("pr_unknown", manifest["context"])
         self.assertIsNone(manifest["pr_number"])
+
+    def record(self, run=None, jobs=(), **kwargs):
+        run = attempt() if run is None else run
+        return normalize(REPO, 123, run["run_attempt"], run, jobs,
+                         raw_logs=kwargs.pop("raw_logs", RAW), **kwargs)
+
+
+def attempt(**changes):
+    return {
+        "id": 123, "run_attempt": 1, "repository": {"id": 42, "full_name": REPO},
+        "head_repository": {"id": 42}, "head_sha": SHA,
+        "head_branch": "issue/8", "path": ".github/workflows/ci.yml",
+        "event": "pull_request", "status": "completed", "conclusion": "success",
+        "created_at": "2026-12-10T13:51:34Z",
+        "run_started_at": "2026-12-10T13:51:36Z",
+        "updated_at": "2026-12-10T13:52:03Z",
+        "pull_requests": [{"number": 8, "head": {"ref": "issue/8", "sha": SHA, "repo": {"id": 42}},
+                           "base": {"ref": "dev", "sha": BASE, "repo": {"id": 42}}}],
+        **changes,
+    }
+
+
+def job(id, start, end, **changes):
+    return {"id": id, "run_id": 123, "run_attempt": 1, "status": "completed",
+            "conclusion": "success", "created_at": start, "started_at": start,
+            "completed_at": end, **changes}

@@ -63,6 +63,7 @@ class HeaderTests(unittest.TestCase):
 
 
 class SnapshotTests(unittest.TestCase):
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -80,24 +81,6 @@ class SnapshotTests(unittest.TestCase):
         self.git("commit", "-qm", "Fixture")
         self.sha = self.git("rev-parse", "HEAD").strip()
         self.selected = ["tool.py", "config.json"]
-
-    def git(self, *args):
-        return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True)
-
-    def build(self, name="snapshot.zip", paths=None):
-        output = self.root / name
-        manifest = assemble(self.repo, self.sha, "1.2.3",
-                            self.selected if paths is None else paths, output)
-        return output, manifest
-
-    def rewrite(self, source, name, transform, extras=()):
-        target = self.root / name
-        with ZipFile(source) as before, ZipFile(target, "x") as after:
-            for info in before.infolist():
-                after.writestr(info, transform(info.filename, before.read(info)))
-            for path, data in extras:
-                after.writestr(path, data)
-        return target
 
     def test_consumer_workflow_is_relocated_not_local_workflow(self):
         for name, body in (("workflows/ci.yml", "name: Consumer\n"),
@@ -196,6 +179,24 @@ class SnapshotTests(unittest.TestCase):
                            if path == MANIFEST else data)
         with self.assertRaisesRegex(SnapshotError, "duplicate manifest key"):
             verify(bad, version="1.2.3")
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True)
+
+    def build(self, name="snapshot.zip", paths=None):
+        output = self.root / name
+        manifest = assemble(self.repo, self.sha, "1.2.3",
+                            self.selected if paths is None else paths, output)
+        return output, manifest
+
+    def rewrite(self, source, name, transform, extras=()):
+        target = self.root / name
+        with ZipFile(source) as before, ZipFile(target, "x") as after:
+            for info in before.infolist():
+                after.writestr(info, transform(info.filename, before.read(info)))
+            for path, data in extras:
+                after.writestr(path, data)
+        return target
 
 
 if __name__ == "__main__":

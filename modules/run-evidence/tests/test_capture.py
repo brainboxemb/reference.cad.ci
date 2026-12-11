@@ -17,20 +17,6 @@ TREE = "d" * 40
 WORKFLOW = "e" * 40
 
 
-def fixture(head=HEAD):
-    env = {"GITHUB_REPOSITORY": "example/fixture", "GITHUB_REPOSITORY_ID": "42",
-           "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2",
-           "GITHUB_EVENT_NAME": "pull_request", "GITHUB_SHA": MERGE,
-           "GITHUB_WORKFLOW_SHA": WORKFLOW,
-           "GITHUB_WORKFLOW_REF": "example/fixture/.github/workflows/ci.yml@refs/pull/8/merge",
-           "GITHUB_REF": "refs/pull/8/merge", "SECRET": "never-record-this"}
-    event = {"repository": {"id": 42}, "number": 8, "secret": "never-record-this",
-             "pull_request": {"number": 8, "body": "never-record-this",
-                              "head": {"ref": "issue/8", "sha": head, "repo": {"id": 42}},
-                              "base": {"ref": "dev", "sha": BASE, "repo": {"id": 42}}}}
-    return env, event
-
-
 class CaptureTests(unittest.TestCase):
     def test_exact_pr_head_base_and_workflow(self):
         env, event = fixture()
@@ -82,3 +68,17 @@ class CaptureTests(unittest.TestCase):
                 capture(repo, env, event, ["ci.yml"])
             with self.assertRaises(EvidenceError):
                 capture(repo, env, event, ["../ci.yml"])
+
+
+def fixture(head=HEAD):
+    env = {"GITHUB_REPOSITORY": "example/fixture", "GITHUB_REPOSITORY_ID": "42",
+           "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2",
+           "GITHUB_EVENT_NAME": "pull_request", "GITHUB_SHA": MERGE,
+           "GITHUB_WORKFLOW_SHA": WORKFLOW,
+           "GITHUB_WORKFLOW_REF": "example/fixture/.github/workflows/ci.yml@refs/pull/8/merge",
+           "GITHUB_REF": "refs/pull/8/merge", "SECRET": "never-record-this"}
+    event = {"repository": {"id": 42}, "number": 8, "secret": "never-record-this",
+             "pull_request": {"number": 8, "body": "never-record-this",
+                              "head": {"ref": "issue/8", "sha": head, "repo": {"id": 42}},
+                              "base": {"ref": "dev", "sha": BASE, "repo": {"id": 42}}}}
+    return env, event

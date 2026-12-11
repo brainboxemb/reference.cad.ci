@@ -1,26 +1,27 @@
-# Multiple product roots
+# Product roots
 
-Owner requirement: one test repository must contain several project types, not separate copies of CI. Support a library, CAD catalog and tool in the same repository with one shared CI lifecycle. Preserve the existing single-project repository convention.
+The same CI implementation supports one or more product roots.
 
-```text
-ci.yml
-modules/
-.github/workflows/
-lib/ci.yml
-lib/build.yml
-lib/src/
-cad/ci.yml
-cad/build.yml
-cad/models/
-tool/ci.yml
-tool/build.yml
-tool/src/
-site/
-```
+## Single root
 
-The proposed optional roots.projects mapping in the central ci.yml identifies product roots by stable ID; branch and publication configuration remain central. Each local ci.yml owns its product profile and paths relative to that root. Each local build.yml selects tasks, not expanded inventories. Existing SCPF/catalog tooling must be adapted to receive the project root and shared repository context. Do not copy separate CI engines into the roots.
+A consumer with a product profile uses its own ci.yml and build.yml. No parent configuration is needed.
 
 ```yaml
+schema: 1
+profile: library
+roots:
+  source: src
+  tests: tests
+```
+
+Its build.yml selects the tasks. The host-test planner identifies this project as `default`. Output is written to `build/<scope>/`. Existing single-root configurations without a profile retain their legacy behavior.
+
+## Multiple roots
+
+The repository ci.yml defines product root IDs and shared branch and output policy. Each local ci.yml defines the profile and product paths. Each local build.yml selects work, not an expanded inventory.
+
+```yaml
+schema: 1
 roots:
   modules: modules
   output: build
@@ -30,6 +31,10 @@ roots:
     tool: tool
 ```
 
-A root-local change selects its project; shared configuration, infrastructure or unknown path changes select all. Full permanent qualification selects all unless an explicitly qualified reuse rule applies. Isolate durable output under build/<scope>/<project>/; single-root repositories retain build/<scope>/. Site routes are derived from scope and project without duplicating styles or publishing each root independently. A failed root must not overwrite previously accepted evidence or block collection of other independent results. Shared qualification rules determine aggregate acceptance.
+The root mapping is validated before execution. Paths must be contained in the repository; product roots cannot overlap each other or shared infrastructure. A change inside a product root selects that root; a shared or unknown path selects all roots. An explicit full request (changed paths unavailable or None) selects all roots. An explicit verified empty changed-path list selects no roots, including a standalone consumer; the decision is ROOT_UNCHANGED. The CI caller must request full tests where required by policy.
 
-The candidate CI root planner is implemented in [modules/ci](../../../modules/ci/README.md). Local product execution, dependency-aware selection, parallel scheduling, durable build output and Hugo integration remain open; the fixture does not yet demonstrate real CAD execution.
+## Execution and outputs
+
+Use the [project host-test entrypoint](ci.md#project-host-tests) for either layout. It resolves the configured tests, records the plan and runs the selected projects on one runner. Independent test failures do not skip later projects.
+
+Multi-root output uses `build/<scope>/<project>/`. Single-root output omits the project directory. Generated output is not tracked product source. A failed result must not replace accepted published output. Publication and the remaining product adapters are separate work. See [output architecture](outputs.md).

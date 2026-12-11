@@ -1,33 +1,18 @@
-# Current status and development plan
-
-## Current baseline
-
-Both reference repositories use issue-to-main PRs, independent local tooling and normal engineering terminology. The test repository selects a reference branch (default main) and resolves one exact revision per run. Product consumers will use published versioned snapshots.
-
-| Component | Status |
-|---|---|
-| Reference MAIN initial CI Build | Passed: [48585746922](https://github.com/brainboxemb/reference.cad.ci/actions/runs/48585746922) |
-| Independent tests against reference MAIN | Passed: [48585830364](https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48585830364) |
-| Test repository MAIN | Initial merge complete; [CI Build 48586243567](https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48586243567) exposed a historical PR association test failure; [test PR #8](https://github.com/brainboxemb/reference.cad.ci.test/pull/8) corrects the test |
-| CI module discovery and library/tool fixtures | Implemented and tested |
-| CAD fixture | Model source and expected geometry present; engine execution not tested |
-| Snapshot assembly and installation | Implemented and tested on unpublished candidates; no official release |
-| Merge and cleanup policy | Implemented with Unit Tests; live writes not enabled |
-| Run evidence | Automatic public metadata LOG active in the test repository; separate own CI and minimal fixture scopes verified (test PR #13). Detailed Job diagnostics remain artifacts. |
-| Hugo | Four scope fixtures built and checked; human documentation website not published |
-| BUILD, DOC, PAGES publication | Architecture defined; complete publication not implemented |
+# Development plan
 
 ## Next work
 
-1. Make documentation easy to read from the repository and publish the maintained documentation sources using the existing Hugo style. Keep source and rendered website in sync; avoid duplicated architecture text.
-2. Verify LOG health and bounded recovery planning (#24); qualify trusted recovery separately.
-3. Retain verified diagnostic references and separate performance summaries (#25); define explicit raw log retention policy. Consolidate consumer CI scheduling (#19) before adoption.
-4. Complete BUILD, DOC and PAGES publication independently, then exercise actual CAD and tool adapters.
-5. Publish the first tested versioned reference snapshot and implement the consumer update action.
-6. Exercise live merge and cleanup in isolated fixtures; test exact-head cleanup, pagination and authorization. Adopt in product repositories only after successful Integration Tests.
+1. Extend the verified [common fixture implementation](../dhf/specifications/ci.md#6-initial-implementation-scope) using the existing [consumer planner and executor](../dhf/architecture/ci.md). Use the verified read-only policy review and isolated Python approval-binding pilot; establish the independently authorized durable policy-change route. Extend the verified permanent-event fixture execution and actual hosted change-evidence check to a trusted consumer workflow/runtime boundary. Keep the conservative unchanged-target PR execution pilot isolated until these are verified.
+2. Preserve consumer-owned documentation classification and task policies. Use the existing exact comparison and optional change status/mode evidence; use the verified common dependency order and downstream expansion through product-owned selectors; bind locked environments and platform selection without a competing planner.
+3. Verify the distributed CI workflow in an isolated consumer, including actual GitHub completion and cancellation behavior; local watchdog and actual POSIX interruption tests do not establish hosted cancellation behavior. Consume the independently verified plan and completed evidence without treating receipt consistency as trusted acceptance. Keep the existing local Scenario suite as the fast test path.
+4. Implement product-specific build and verification interfaces for the library, CAD catalog and tool. Verify actual SolidCraft and tool execution in isolated fixtures.
+5. Implement independent BUILD, DOC and PAGES publication. Verify scope isolation, failed candidate handling and preservation of accepted outputs. Do not duplicate source documentation.
+6. Establish the reviewed collector revision and current completed-run LOG behavior. Raw-log retention requires an explicit decision. Do not add historical scanning or recovery.
+7. Publish the first tested versioned reference snapshot and implement the consumer update action.
+8. Verify live merge and cleanup in isolated fixtures before production adoption.
 
 ## Constraints
 
-Keep the lightweight reference development process distinct from integrated consumer policies. No direct source pushes to main. Preserve historical evidence and explicit owner-authorized integration. Known unresolved items include TEST authorization, effective configuration coverage, raw log retention, publication concurrency, and Hugo visual checks. Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification.
+Use issue branches targeting main for reference development. Integrate only with exact-candidate tests and explicit owner authorization. The independent test repository selects a branch and resolves one exact revision per run. Product consumers use tested, published versions. No production adoption or new publication permissions until verified and approved.
 
-Earlier development decisions are preserved in [change history](../dhf/changes/README.md) and [Git history](https://github.com/brainboxemb/reference.cad.ci/commits/main/).
+See [CI architecture](../dhf/architecture/ci.md), [output architecture](../dhf/architecture/outputs.md), and [distribution](../dhf/architecture/distribution.md) for the design. Previous decisions and Test Results remain in issues, PRs and [change records](../dhf/changes/README.md).
