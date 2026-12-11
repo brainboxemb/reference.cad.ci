@@ -30,6 +30,7 @@ def resolve_execution(root, roots, modules, module_plan, host_plan):
     checks.extend(_check(root, f"project:{ident}:host-tests", *owner)
                   for ident, owner in projects.items())
     return {"scheduler": "local", "fail_fast": False,
+            "runtime": runner.runtime_identity(),
             "dependencies": list(dependencies),
             "checks": checks}
 
@@ -69,6 +70,7 @@ def execute(root, plan, policy, output):
     _require_identity(root, plan)
     _write_record(output, records, "setup.json", {
         "schema": 1, "kind": "consumer-setup-result", **identity,
+        "runtime": runner.runtime_identity(),
         "dependencies": list(dependencies), **setup,
     })
 
@@ -101,7 +103,7 @@ def execute(root, plan, policy, output):
         "schema": 1, "kind": "consumer-result", **identity,
         "conclusion": "failure" if failed else "success",
         "selected_count": len(work), "checks": results,
-        "setup_receipt": "setup.json",
+        "setup_receipt": "setup.json", "runtime": runner.runtime_identity(),
         "evidence": _evidence(records),
         "elapsed_seconds": perf_counter() - started,
     }
@@ -140,6 +142,7 @@ def verify_result(root, plan, policy, output):
         setup, None if execution["dependencies"] else
         _not_run("skipped", "NO_MODULE_DEPENDENCIES"))
     _require_record(setup, {"schema": 1, "kind": "consumer-setup-result", **identity,
+                            "runtime": execution["runtime"],
                             "dependencies": execution["dependencies"], **setup_outcome})
     required = {row["subject"]: row["requires"] for row in execution["checks"]}
     checks = []
@@ -168,7 +171,7 @@ def verify_result(root, plan, policy, output):
         "schema": 1, "kind": "consumer-result", **identity,
         "conclusion": "failure" if failed else "success",
         "selected_count": len(required), "checks": checks,
-        "setup_receipt": "setup.json", "evidence": evidence,
+        "setup_receipt": "setup.json", "runtime": execution["runtime"], "evidence": evidence,
         "elapsed_seconds": duration,
     })
     return result
@@ -316,6 +319,8 @@ def _require_records(output, records):
 def _require_identity(root, plan):
     changes.require_execution_checkout(root, plan["source"]["checkout_sha"])
     changes.require_configuration(root, plan["configuration"])
+    if runner.runtime_identity() != plan["execution"]["runtime"]:
+        raise ConfigError("consumer runtime changed during execution")
 
 
 def _setup(dependencies):

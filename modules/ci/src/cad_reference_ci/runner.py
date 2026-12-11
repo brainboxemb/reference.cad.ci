@@ -1,5 +1,6 @@
 """Execute selected Python module tests from source (SCPF runner baseline)."""
 import os
+import platform
 import subprocess
 import sys
 import tomllib
@@ -33,6 +34,14 @@ def execute_python_tests(source, tests, *, cwd=None, pattern=None):
         cwd=cwd,
         check=True,
     )
+
+
+def runtime_identity():
+    """Observe the interpreter and host used by the local Python runner."""
+    return {"implementation": sys.implementation.name,
+            "python_version": platform.python_version(),
+            "cache_tag": sys.implementation.cache_tag,
+            "platform": sys.platform, "machine": platform.machine()}
 
 
 def selected_dependencies(modules):
