@@ -39,7 +39,7 @@ execution:
   host_tests: true
 ```
 
-The [required host-check planner](ci.md#required-host-check-scope) requires an explicit boolean for every product owner. A matching build.yml branch may add an enabled ordinary host check but cannot remove required work; an unbound or stale request is only recorded. The existing explicit host-check planner continues to use build.yml tasks for compatibility. Neither planner defines a general CAD or Rust policy. The [integrated consumer planner](ci.md#integrated-consumer-planning) implements the initial fixture event-to-scope policy. The hosted execution path remains disabled.
+The [required host-check planner](ci.md#required-host-check-scope) requires an explicit boolean for every product owner. A matching build.yml branch may add an enabled ordinary host check but cannot remove required work; an unbound or stale request is only recorded. The existing explicit host-check planner continues to use build.yml tasks for compatibility. Neither planner defines a general CAD or Rust policy. The [integrated consumer planner](ci.md#integrated-consumer-planning) implements the initial fixture event-to-scope policy. The controlled EXP trial uses the isolated consumer CLI; the distributed production execution path remains disabled.
 
 ## Candidate compact configuration
 
