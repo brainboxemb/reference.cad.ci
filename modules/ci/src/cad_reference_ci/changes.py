@@ -15,8 +15,10 @@ _PR_ACTIONS = {"opened", "synchronize", "reopened", "ready_for_review",
 
 
 def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
-            repository_id: int, source_ref: str) -> dict:
+            repository_id: int, source_ref: str, draft_feedback: bool = False) -> dict:
     """Resolve source identity and comparison evidence without product work."""
+    if type(draft_feedback) is not bool:
+        raise ConfigError("invalid draft feedback request")
     root = root.resolve()
     event_sha = _required_sha(event_sha, "event")
     repository_id = _positive_id(repository_id, "repository")
@@ -39,12 +41,16 @@ def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
         _pull_request(root, event, source_ref, result)
     else:
         _branch_event(root, event, source_ref, result)
+    if draft_feedback:
+        if result["event"] != "pull_request" or result["draft"] is not True:
+            raise ConfigError("draft feedback requires a draft pull request")
+        result["draft_comparison"] = _draft_comparison(root, event, result)
     if _checkout(root) != checkout:
         raise ConfigError("checkout changed during change planning")
     return result
 
 
-def resolve_hosted(root: Path, env) -> dict:
+def resolve_hosted(root: Path, env, *, draft_feedback: bool = False) -> dict:
     """Read the explicit hosted context and resolve its change evidence."""
     try:
         path = Path(env["GITHUB_EVENT_PATH"])
@@ -60,10 +66,13 @@ def resolve_hosted(root: Path, env) -> dict:
         event_sha = env["GITHUB_SHA"]
         source_ref = env["GITHUB_REF"]
         repository_id = int(raw_id)
+    except ConfigError:
+        raise
     except (KeyError, OSError, TypeError, ValueError) as exc:
         raise ConfigError("cannot read hosted event context") from exc
     return resolve(root, event_name, event, event_sha=event_sha,
-                   repository_id=repository_id, source_ref=source_ref)
+                   repository_id=repository_id, source_ref=source_ref,
+                   draft_feedback=draft_feedback)
 
 
 def _pull_request(root, event, source_ref, result):
@@ -109,6 +118,25 @@ def _pull_request(root, event, source_ref, result):
         _compare(root, result, base_sha, checkout, "PR_MERGE_PARENTS")
     else:
         raise ConfigError("checkout does not match PR head or event SHA")
+
+
+def _draft_comparison(root, event, evidence):
+    result = {"comparison_base": None, "comparison_head": None,
+              "changed_paths": None, "comparison_reason": None}
+    if evidence["action"] != "synchronize":
+        result["comparison_reason"] = "DRAFT_INCREMENTAL_NOT_APPLICABLE"
+        return result
+    before = event.get("before")
+    if _valid_sha(before):
+        try:
+            if _git(root, "cat-file", "-t", before).strip() == b"commit":
+                _compare(root, result, before, evidence["source_sha"],
+                         "PR_DRAFT_INCREMENTAL")
+                return result
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    result["comparison_reason"] = "DRAFT_BEFORE_UNAVAILABLE"
+    return result
 
 
 def _branch_event(root, event, source_ref, result):

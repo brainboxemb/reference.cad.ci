@@ -58,6 +58,17 @@ class ChangeEvidenceTests(unittest.TestCase):
         self.assertIn("--ignore-submodules=none", git.call_args.args)
         self.assertEqual(["dependency"], result["changed_paths"])
 
+    def test_missing_draft_previous_head_keeps_comparison_unavailable(self):
+        for action, reason in (("opened", "DRAFT_INCREMENTAL_NOT_APPLICABLE"),
+                               ("synchronize", "DRAFT_BEFORE_UNAVAILABLE")):
+            with self.subTest(action=action), patch.object(changes, "_git") as git:
+                actual = changes._draft_comparison(Path("."), {}, {"action": action})
+                self.assertEqual({
+                    "comparison_base": None, "comparison_head": None,
+                    "changed_paths": None, "comparison_reason": reason,
+                }, actual)
+                git.assert_not_called()
+
     def test_invalid_event_rejected_before_git(self):
         with patch.object(changes, "_git") as git:
             with self.assertRaises(ConfigError):

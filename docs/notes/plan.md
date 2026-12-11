@@ -2,9 +2,9 @@
 
 ## Next work
 
-1. Review the [CI functional requirements](../dhf/specifications/ci.md) and agree on the first planning scope before implementing event/branch selection.
-2. Verify the distributed CI workflow in an isolated consumer, including actual GitHub completion and cancellation behavior. Keep the existing local Scenario suite as the fast test path.
-3. Connect project host tests to normal consumer CI with explicit branch/event scope and selection rules. Establish expected full and focused behavior before changing the workflow.
+1. Complete [CI-01 through CI-05](../dhf/specifications/ci.md): branch-route eligibility, consumer-owned documentation classification, required versus requested scope, and product work selection. Review the initial hosted fixture scope, including the durable required host checks versus explicit Jobs, before allowing event-derived scope to control execution. Use the existing [event/change and module selection entrypoints](../dhf/architecture/ci.md) and independent Scenarios; do not add a competing planner.
+2. Connect the verified event, module and project decisions to normal consumer CI in an isolated consumer. Establish expected full, focused, excluded and rejected behavior before changing the workflow.
+3. Verify the distributed CI workflow in an isolated consumer, including actual GitHub completion and cancellation behavior. Keep the existing local Scenario suite as the fast test path.
 4. Implement product-specific build and verification interfaces for the library, CAD catalog and tool. Verify actual SolidCraft and tool execution in isolated fixtures.
 5. Implement independent BUILD, DOC and PAGES publication. Verify scope isolation, failed candidate handling and preservation of accepted outputs. Do not duplicate source documentation.
 6. Establish the reviewed collector revision and current completed-run LOG behavior. Raw-log retention requires an explicit decision. Do not add historical scanning or recovery.

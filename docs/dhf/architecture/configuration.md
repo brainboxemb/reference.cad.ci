@@ -9,7 +9,7 @@ Status: candidate. Root ci.yml owns durable repository policy. Local build.yml o
 | Repository ci.yml | Source branches, generated output policy, project roots, required qualification, pinned dependencies, logging policy |
 | Project ci.yml | Product profile, paths and product-specific dependencies/runtime within permitted repository policy |
 | Module/model ci.yml | Item ID, ownership, watch paths and supported tasks |
-| build.yml | Explicit focused selection for permitted temporary feedback; no expanded inventory or policy override |
+| build.yml | Explicit branch-local work request where permitted: focused feedback, additional work or an approved EXP owner; no inventory or required-scope override |
 | GitHub event / authorized input | Exact source, trigger, branch roles, requested mode and authorized scope |
 | Resolved plan | Derived immutable record, not another editable configuration |
 
@@ -20,9 +20,9 @@ flowchart TD
     A[Exact source and event] --> B[Validate repository policy]
     B --> C[Discover project and item owners]
     C --> D{Authorized mode}
-    D -->|Focused draft| F[Apply valid requested selection]
-    D -->|Ready or required full| G[Complete required checks]
-    D -->|Docs only| H[Documentation checks only]
+    D -->|Permitted branch request| F[Apply valid requested selection]
+    D -->|Required scope| G[Complete required checks]
+    D -->|Policy-authorized no product work| H[Required non-product checks]
     F --> I[Resolve prerequisites and outputs]
     G --> I
     H --> I
@@ -30,7 +30,9 @@ flowchart TD
     J --> K[Schedule independent work]
 ```
 
-Draft work may be focused; Ready/permanent acceptance cannot be weakened by build.yml. Docs-only classification is based on actual affected paths and existing approved policy; unknown executable impact must not be classified as docs only. Actual selection reasons are written by CI, not reconstructed by a report.
+The consumer's required-scope policy determines whether a matching request narrows Draft feedback, adds work or selects the approved experimental owner. Required acceptance cannot be weakened by build.yml. Ready/permanent scope is not a universal profile: see the consumer-specific cases in the [functional requirements](../specifications/ci.md). Docs-only classification is based on actual affected paths and existing approved policy; unknown executable impact must not be classified as docs only. Actual selection reasons are written by CI, not reconstructed by a report.
+
+The current fixture host-check planner uses build.yml tasks to select configured host checks. This is not yet a durable required-scope policy for hosted CI: the minimal fixture deliberately requests explicit Jobs rather than ordinary host tests. Before connecting normal hosted execution, specify which host checks are required independently of a focused request and how that policy is represented using existing product configuration. Do not hard-code fixture names or assume every configured tests directory is an ordinary required host check.
 
 ## Candidate compact configuration
 

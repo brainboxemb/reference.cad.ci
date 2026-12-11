@@ -10,10 +10,12 @@ from . import changes, jobs, module_checks, project_checks
 from .roots import ConfigError
 
 
-def plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref):
+def plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref,
+                 draft_feedback=False):
     """Read exact event and changed-path evidence without executing product work."""
     return changes.resolve(Path(root), event_name, event, event_sha=event_sha,
-                           repository_id=repository_id, source_ref=source_ref)
+                           repository_id=repository_id, source_ref=source_ref,
+                           draft_feedback=draft_feedback)
 
 
 def run_job(root, project, job_id, request, output):
@@ -63,6 +65,8 @@ def main():
     actions.add_argument("--projects", action="store_true", help="Run selected project host tests")
     actions.add_argument("--plan-changes", action="store_true",
                          help="Read exact hosted change evidence without running tests")
+    parser.add_argument("--draft-feedback", action="store_true",
+                        help="Also compare the previous head of a draft PR")
     parser.add_argument("--scope", choices=["main", "test", "dev", "exp"])
     parser.add_argument("--changed", nargs="*", default=None)
     parser.add_argument("--evidence", type=Path)
@@ -73,11 +77,14 @@ def main():
     args = parser.parse_args()
     fields = (args.project, args.id, args.request, args.output)
     project_fields = (args.scope, args.changed, args.evidence)
+    if args.draft_feedback and not args.plan_changes:
+        parser.error("--draft-feedback requires --plan-changes")
     if args.plan_changes:
         if any(value is not None for value in (*fields, *project_fields)):
             parser.error("--plan-changes cannot be combined with execution options")
         try:
-            result = changes.resolve_hosted(args.root, os.environ)
+            result = changes.resolve_hosted(args.root, os.environ,
+                                            draft_feedback=args.draft_feedback)
         except ConfigError as exc:
             parser.error(str(exc))
         print(json.dumps(result, indent=2))
