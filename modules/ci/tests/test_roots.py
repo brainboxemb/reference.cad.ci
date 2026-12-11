@@ -57,6 +57,7 @@ class RootTests(unittest.TestCase):
         self.assertEqual(".", str(roots.projects[0].path))
         self.assertEqual("build/dev", str(roots.output_path("dev", "default")))
         self.assertEqual(roots.projects, roots.affected(["src/example.py"]))
+        self.assertEqual(((), {"default": "ROOT_UNCHANGED"}), roots.selection([]))
 
     def test_explicit_single_root_profile(self):
         consumer = self.repo / "lib"
@@ -66,6 +67,7 @@ class RootTests(unittest.TestCase):
                          (roots.projects[0].id, str(roots.projects[0].path),
                           roots.projects[0].profile))
         self.assertEqual("build/test", str(roots.output_path("test", "default")))
+        self.assertEqual(((), {"default": "ROOT_UNCHANGED"}), roots.selection([]))
         (consumer / "build.yml").write_text("schema: 1\ntasks: []\n")
         with self.assertRaises(ConfigError):
             load_roots(consumer)

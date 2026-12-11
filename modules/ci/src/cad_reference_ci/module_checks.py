@@ -4,14 +4,29 @@ import argparse
 import json
 from pathlib import Path
 
-from .items import discover_modules, select
+from .items import discover_modules, select, select_affected
 from .roots import load_roots
 from .runner import execute
 
 
-def plan(repo: Path) -> dict:
+def resolve_plan(repo: Path, changed=None) -> dict:
+    """Return affected shared-module checks and one decision per owner."""
     modules = discover_modules(repo, load_roots(repo))
-    return {"include": [{"module": item.id} for item in modules]}
+    selected, reasons = select_affected(modules, changed)
+    return {
+        "include": [{"module": item.id} for item in selected],
+        "decisions": [
+            {"subject": f"module:{item.id}",
+             "selected": reasons[item.id] != "MODULE_UNCHANGED",
+             "reason": reasons[item.id]}
+            for item in modules
+        ],
+    }
+
+
+def plan(repo: Path) -> dict:
+    """Retain the existing full module matrix interface."""
+    return {"include": resolve_plan(repo)["include"]}
 
 
 def run(repo: Path, module_ids=None):

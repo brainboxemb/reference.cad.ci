@@ -39,6 +39,11 @@ def run_job(root, project, job_id, request, output):
     return {"plan": plan, "plan_seconds": plan_seconds, **result}
 
 
+def plan_modules(root, changed=None):
+    """Resolve shared-module ownership without running tests."""
+    return module_checks.resolve_plan(Path(root).resolve(), changed)
+
+
 def run_modules(root):
     """Run all configured shared-module Unit Tests on one runner."""
     module_checks.run(Path(root).resolve())

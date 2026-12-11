@@ -31,7 +31,7 @@ roots:
     tool: tool
 ```
 
-The root mapping is validated before execution. Paths must be contained in the repository; product roots cannot overlap each other or shared infrastructure. A change inside a product root selects that root; a shared or unknown path selects all roots. An explicit full request selects all roots. The CI caller must request full tests where required by policy.
+The root mapping is validated before execution. Paths must be contained in the repository; product roots cannot overlap each other or shared infrastructure. A change inside a product root selects that root; a shared or unknown path selects all roots. An explicit full request (changed paths unavailable or None) selects all roots. An explicit verified empty changed-path list selects no roots, including a standalone consumer; the decision is ROOT_UNCHANGED. The CI caller must request full tests where required by policy.
 
 ## Execution and outputs
 

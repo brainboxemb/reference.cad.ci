@@ -11,7 +11,7 @@ import unittest
 
 from cad_reference_ci.items import discover_modules, select
 from cad_reference_ci.module_checks import plan
-from cad_reference_ci.ci import run_modules
+from cad_reference_ci.ci import plan_modules, run_modules
 from cad_reference_ci.roots import ConfigError, load_roots
 from cad_reference_ci.runner import execute, selected_dependencies
 
@@ -81,6 +81,47 @@ class ModuleChecks(unittest.TestCase):
         )
         self.assertEqual({"include": [{"module": "a"}, {"module": "b"}]},
                          json.loads(result))
+
+    def test_owner_watch_union_and_empty_selection(self):
+        for name in ("a", "b"):
+            with (self.repo / "shared" / name / "ci.yml").open("a") as stream:
+                stream.write("watch: [shared-hook.yml]\n")
+        with patch("cad_reference_ci.runner.execute_python_tests") as run:
+            direct = plan_modules(self.repo, ["shared/a/src/a.py"])
+            watched = plan_modules(self.repo, ["shared-hook.yml"])
+            mixed = plan_modules(self.repo, ["shared-hook.yml", "shared/a/src/a.py"])
+            empty = plan_modules(self.repo, [])
+            full = plan_modules(self.repo)
+            run.assert_not_called()
+        self.assertEqual([{"module": "a"}], direct["include"])
+        self.assertEqual(["MODULE_CHANGED", "MODULE_UNCHANGED"],
+                         [d["reason"] for d in direct["decisions"]])
+        self.assertEqual([{"module": "a"}, {"module": "b"}], watched["include"])
+        self.assertEqual(["WATCH_MATCH"] * 2, [d["reason"] for d in watched["decisions"]])
+        self.assertEqual(["MODULE_CHANGED", "WATCH_MATCH"],
+                         [d["reason"] for d in mixed["decisions"]])
+        self.assertEqual([], empty["include"])
+        self.assertEqual(["MODULE_UNCHANGED"] * 2, [d["reason"] for d in empty["decisions"]])
+        self.assertEqual(["FULL_REQUESTED"] * 2, [d["reason"] for d in full["decisions"]])
+
+    def test_full_impact_and_unowned_changes_expand_selection(self):
+        with (self.repo / "shared/a/ci.yml").open("a") as stream:
+            stream.write("impact: full\n")
+        for paths, reason in ((["shared/a/tests/test_a.py"], "FULL_IMPACT"),
+                              (["unknown.py", "shared/a/src/a.py"], "UNOWNED_CHANGE")):
+            with self.subTest(paths=paths):
+                result = plan_modules(self.repo, paths)
+                self.assertEqual([{"module": "a"}, {"module": "b"}], result["include"])
+                self.assertEqual([reason] * 2, [d["reason"] for d in result["decisions"]])
+
+    def test_invalid_module_watch_and_change_paths_rejected(self):
+        for changed in ("shared/a/src/a.py", ["../outside.py"], ["/absolute.py"]):
+            with self.subTest(changed=changed), self.assertRaises(ConfigError):
+                plan_modules(self.repo, changed)
+        with (self.repo / "shared/a/ci.yml").open("a") as stream:
+            stream.write("watch: [../outside/**]\n")
+        with self.assertRaises(ConfigError):
+            plan_modules(self.repo, [])
 
     def module(self, name, item_id=None):
         root = self.repo / "shared" / name

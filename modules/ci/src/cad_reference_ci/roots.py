@@ -36,6 +36,8 @@ class RepositoryRoots:
         paths = None if changed_paths is None else tuple(relative(value) for value in changed_paths)
         if paths is None:
             reasons = {p.id: "FULL_REQUESTED" for p in self.projects}
+        elif not paths:
+            reasons = {p.id: "ROOT_UNCHANGED" for p in self.projects}
         elif not self.multi:
             reasons = {p.id: "SINGLE_ROOT" for p in self.projects}
         elif any(not any(path.is_relative_to(p.path) for p in self.projects)

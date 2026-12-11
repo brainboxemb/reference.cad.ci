@@ -6,8 +6,9 @@ The [CI design](../../../docs/dhf/architecture/ci.md) defines the entrypoint, ex
 | --- | --- |
 | [ci.py](../src/cad_reference_ci/ci.py) | Top-level Python and CLI entrypoint |
 | [roots.py](../src/cad_reference_ci/roots.py) | Load root mappings and project configuration; select affected roots and output paths |
-| [items.py](../src/cad_reference_ci/items.py) | Discover and select shared modules |
-| [module_checks.py](../src/cad_reference_ci/module_checks.py) | Run configured module tests |
+| [changes.py](../src/cad_reference_ci/changes.py) | Validate event and checkout identity; read complete changed paths |
+| [items.py](../src/cad_reference_ci/items.py) | Discover shared modules and select affected owners using watch and impact |
+| [module_checks.py](../src/cad_reference_ci/module_checks.py) | Plan affected module checks or run configured module tests |
 | [project_checks.py](../src/cad_reference_ci/project_checks.py) | Plan and run project-local host tests |
 | [jobs.py](../src/cad_reference_ci/jobs.py) | Resolve explicit Jobs, schedule selected tasks and write receipts |
 | [runner.py](../src/cad_reference_ci/runner.py) | Install shared dependencies and invoke Python tests |

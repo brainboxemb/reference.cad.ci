@@ -52,6 +52,23 @@ A malformed identity, unsupported event, repository mismatch or inconsistent PR 
 
 Complete PR comparison is the baseline. Draft incremental selection and whether a Markdown-only change may skip product tests belong to the subsequent scope/policy step; do not make a universal documentation classifier. Route validation, dirty-tree/configuration validation for actual execution, and required-scope selection remain separate gates. The existing explicit host-test and Job interfaces and their evidence formats are unchanged.
 
+## Module ownership selection
+
+The read-only entrypoint `cad_reference_ci.ci.plan_modules(root, changed=None)` resolves the existing shared module inventory and returns the selected module IDs in `include` and one selection decision per module. The caller supplies paths permitted by its scope policy, normally from the verified change evidence. No dependency installation or test process starts.
+
+Use the existing module-local `ci.yml`: a module watches its own directory and any declared repository-relative watch patterns; apply case-sensitive matching as in the CBPF module selector. Several explicitly matching watches may select several owners. Invalid watch paths and unknown explicit module IDs are rejected.
+
+| Changed paths | Required module selection |
+| --- | --- |
+| Unavailable or explicit full (`None`) | All modules, FULL_REQUESTED |
+| Verified empty list | None, MODULE_UNCHANGED |
+| Owner-local change | Matching owners, MODULE_CHANGED |
+| Explicit watch match | Matching owners, WATCH_MATCH |
+| Any matching owner with impact full | All modules, FULL_IMPACT |
+| Any unowned path | All modules, UNOWNED_CHANGE |
+
+For a mixture of paths use the union; unowned changes take precedence over full-impact expansion, then direct ownership over explicit watch for the same module. Results retain deterministic discovery order. The existing `module_checks.plan(repo)` still provides the full matrix and `run_modules` still executes all modules by default. This is a selection primitive, not hosted event authorization. Product scope and dependency expansion remain separate; do not use this primitive to skip mandatory acceptance or treat documentation as inert without product policy.
+
 ## Project host tests
 
 The entrypoint `python -m cad_reference_ci.ci --projects --scope test --evidence host-plan.json` runs the configured project host tests on one runner. The caller may supply `--changed` with repository-relative changed paths; without it, select all configured projects. The existing project planner selects work from the project roots and build.yml files, writes its plan before execution, and records the reason for each selection. Only selected projects run. A single-root consumer with an explicit profile uses the same planner, with project ID `default`; it does not read a parent ci.yml. A root without a profile retains legacy behavior and is not selected for product host tests.

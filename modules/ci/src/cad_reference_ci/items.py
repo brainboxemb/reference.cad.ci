@@ -1,7 +1,8 @@
 """Discover module-local ownership."""
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
-from .roots import ConfigError, _ID, contained, mapping
+from .roots import ConfigError, _ID, contained, mapping, relative
 
 @dataclass(frozen=True)
 class PythonModule:
@@ -27,6 +28,8 @@ def discover_modules(repo, project):
                 or impact not in ("self", "full") or not isinstance(extra, list)
                 or not all(isinstance(x, str) and x for x in extra)):
             raise ConfigError(f"invalid module config: {path}")
+        for pattern in extra:
+            relative(pattern)
         contained(repo, project.modules / child.name / "src")
         contained(repo, project.modules / child.name / "tests")
         contained(repo, project.modules / child.name / "pyproject.toml")
@@ -41,3 +44,31 @@ def select(items, ids):
     if missing:
         raise ConfigError("unknown modules: " + ", ".join(sorted(missing)))
     return tuple(by_id[item_id] for item_id in ids)
+
+
+def select_affected(items, changed=None):
+    """Select module owners from explicitly permitted change paths."""
+    items = tuple(items)
+    if changed is None:
+        return items, {item.id: "FULL_REQUESTED" for item in items}
+    if isinstance(changed, (str, bytes)):
+        raise ConfigError("expected changed path inventory")
+    paths = tuple(relative(path).as_posix() for path in changed)
+    reasons = {item.id: "MODULE_UNCHANGED" for item in items}
+    unowned = full_impact = False
+    for path in paths:
+        owners = [item for item in items
+                  if any(fnmatchcase(path, pattern) for pattern in item.watch)]
+        if not owners:
+            unowned = True
+        for item in owners:
+            if item.impact == "full":
+                full_impact = True
+            if fnmatchcase(path, item.watch[0]):
+                reasons[item.id] = "MODULE_CHANGED"
+            elif reasons[item.id] == "MODULE_UNCHANGED":
+                reasons[item.id] = "WATCH_MATCH"
+    if unowned or full_impact:
+        reason = "UNOWNED_CHANGE" if unowned else "FULL_IMPACT"
+        return items, {item.id: reason for item in items}
+    return tuple(item for item in items if reasons[item.id] != "MODULE_UNCHANGED"), reasons
