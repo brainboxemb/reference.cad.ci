@@ -1,7 +1,8 @@
 """Execute selected Python module tests from source (SCPF runner baseline)."""
 import hashlib
+import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import platform
 import subprocess
 import sys
@@ -85,6 +86,51 @@ def plan_rust_inputs(root, config, selected):
         "artifact_paths": artifact_paths if chosen.intersection(artifact_actions) else [],
         "artifact_name": artifact_name,
     }
+
+
+def plan_shared_input_cache(root, config, selected, ordinary):
+    """Resolve the existing optional shared cache key without restoring it."""
+    root = Path(root).resolve()
+    policy = config.get("runner")
+    actions = config.get("actions")
+    if not root.is_dir() or not isinstance(policy, dict) or not isinstance(actions, dict):
+        raise ConfigError("invalid runner configuration")
+    known = set(actions)
+    chosen = _action_set(selected, known)
+    if len(chosen) != len(selected):
+        raise ConfigError("duplicate selected runner actions")
+    group = policy.get("shared_input_cache")
+    if group is None or group == {}:
+        return "", []
+    if not isinstance(group, dict):
+        raise ConfigError("invalid shared input cache")
+    if not chosen.intersection(_action_set(group.get("actions"), known)):
+        return "", []
+
+    paths = _strings(group.get("paths"), "shared cache paths")
+    if not paths or len(set(paths)) != len(paths):
+        raise ConfigError("invalid shared input cache paths")
+    ordinary_paths = [PurePosixPath(name) for name in _strings(ordinary, "ordinary cache paths")]
+    for name in paths:
+        path = relative(name)
+        if len(path.parts) < 2 or path.parts[0] != ".cache" or any(c in name for c in "*?[]"):
+            raise ConfigError("shared cache requires exact relative .cache paths")
+        if any(path == other or path in other.parents or other in path.parents
+               for other in ordinary_paths):
+            raise ConfigError("shared and ordinary cache paths overlap")
+    fields = _strings(group.get("identity"), "shared cache identity fields")
+    if not fields or len(set(fields)) != len(fields):
+        raise ConfigError("missing or duplicate shared cache identity")
+    values = {field: _cache_identity_value(config, field) for field in fields}
+    name = _strings([group.get("name")], "shared cache name")[0]
+    identity = {"name": name, "paths": paths, "identity": values}
+    files = _strings(group.get("identity_files", []), "shared cache identity files")
+    if len(set(files)) != len(files):
+        raise ConfigError("duplicate shared cache identity file")
+    if files:
+        identity["files"] = {name: _cache_file_digest(root, name) for name in files}
+    key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode("utf-8")).hexdigest()
+    return key, paths
 
 
 def selected_dependencies(modules):
@@ -179,3 +225,24 @@ def _input_key(root, paths):
         except OSError as exc:
             raise ConfigError(f"cannot read cache input: {name}") from exc
     return fingerprint.hexdigest()
+
+
+def _cache_identity_value(config, field):
+    value = config
+    for part in field.split("."):
+        if not part or not isinstance(value, dict) or part not in value:
+            raise ConfigError(f"unknown shared cache identity field: {field}")
+        value = value[part]
+    if not isinstance(value, str) or not value:
+        raise ConfigError("shared cache identity must be a nonempty string")
+    return value
+
+
+def _cache_file_digest(root, name):
+    path = contained(root, relative(name))
+    try:
+        if not path.is_file():
+            raise ConfigError(f"missing regular shared cache identity file: {name}")
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError as exc:
+        raise ConfigError(f"cannot read shared cache identity file: {name}") from exc

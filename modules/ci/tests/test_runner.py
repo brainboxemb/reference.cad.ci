@@ -2,6 +2,7 @@
 
 import copy
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -98,3 +99,48 @@ class RunnerInputTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(b"").hexdigest(), actual["input_key"])
         self.assertEqual("build", actual["artifact_name"])
         self.assertEqual([], actual["artifact_paths"])
+
+
+    def test_shared_cache_uses_existing_key_encoding_and_optional_identity_file(self):
+        config = copy.deepcopy(self.config)
+        config["runner"]["shared_input_cache"] = {
+            "name": "shared-v1", "actions": ["rust"], "paths": [".cache/shared"],
+            "identity": ["toolchain.rust"], "identity_files": ["Cargo.lock"],
+        }
+        expected = {"name": "shared-v1", "paths": [".cache/shared"],
+                    "identity": {"toolchain.rust": "1.99.1"},
+                    "files": {"Cargo.lock": hashlib.sha256(b"lock\n").hexdigest()}}
+        key = hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()
+        with patch.object(runner.subprocess, "run") as process:
+            self.assertEqual((key, [".cache/shared"]),
+                             runner.plan_shared_input_cache(self.root, config, ["rust"], []))
+            self.assertEqual((key, [".cache/shared"]), runner.plan_shared_input_cache(
+                self.root, config, ["gui", "rust"], [".cache/ordinary"]))
+            (self.root / "Cargo.lock").unlink()
+            self.assertEqual(("", []), runner.plan_shared_input_cache(
+                self.root, config, ["gui"], []))
+            with self.assertRaises(ConfigError):
+                runner.plan_shared_input_cache(self.root, config, ["rust"], [])
+            process.assert_not_called()
+
+    def test_invalid_shared_cache_declarations_reject(self):
+        config = copy.deepcopy(self.config)
+        original = {"name": "shared-v1", "actions": ["rust"], "paths": [".cache/shared"],
+                    "identity": ["toolchain.rust"]}
+        for changes, ordinary in (
+                ({"paths": []}, []), ({"paths": [".cache"]}, []),
+                ({"paths": [".cache/shared", ".cache/shared"]}, []),
+                ({"paths": [".cache/*"]}, []), ({"paths": ["../outside"]}, []),
+                ({"identity": []}, []), ({"identity": ["toolchain.missing"]}, []),
+                ({"identity": ["toolchain"]}, []), ({"actions": ["missing"]}, []),
+                ({}, [".cache"]), ({}, [".cache/shared/child"]),
+                ({}, [".cache/shared"]), ({"identity_files": ["../outside"]}, [])):
+            with self.subTest(changes=changes, ordinary=ordinary):
+                config["runner"]["shared_input_cache"] = {**original, **changes}
+                with self.assertRaises(ConfigError):
+                    runner.plan_shared_input_cache(self.root, config, ["rust"], ordinary)
+        config["runner"]["shared_input_cache"] = original
+        with self.assertRaises(ConfigError):
+            runner.plan_shared_input_cache(self.root, config, ["rust", "rust"], [])
+        del config["runner"]["shared_input_cache"]
+        self.assertEqual(("", []), runner.plan_shared_input_cache(self.root, config, ["rust"], []))
