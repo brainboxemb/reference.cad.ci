@@ -156,7 +156,7 @@ Each project writes its existing host-tests.json under its own output directory.
 
 The reference repository runs its source tests through its own [local CI module](../../../_local_root/README.md). Its documentation workflow is separate. Neither uses the distributed consumer CI to qualify its own source.
 
-Consumer workflow templates are in [workflows](../../../workflows/). The consumer CI calls the Python entrypoint once. It discovers modules from their ci.yml files, installs their combined dependencies once and executes their tests on one runner. Independent tests continue after a test failure; CI exits unsuccessfully if any fails. A separate Pages workflow builds the four website fixtures. The test repository installs reference files into isolated consumer roots and tests those copies.
+Consumer workflow templates are in [workflows](../../../workflows/). The distributed CI trigger must explicitly include opened, synchronize, reopened, ready_for_review and converted_to_draft so a change of PR state cannot retain only a previous Draft check. The same ref concurrency group supersedes earlier runs. This trigger configuration does not yet activate the integrated consumer executor. The consumer CI calls the Python entrypoint once. It discovers modules from their ci.yml files, installs their combined dependencies once and executes their tests on one runner. Independent tests continue after a test failure; CI exits unsuccessfully if any fails. A separate Pages workflow builds the four website fixtures. The test repository installs reference files into isolated consumer roots and tests those copies.
 
 Reference PR Checks target main. Consumer workflows retain the main, dev and exp branch model. These are different repository policies.
 

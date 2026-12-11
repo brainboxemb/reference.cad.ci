@@ -4,6 +4,7 @@ run-name: ${{ github.event_name == 'pull_request' && 'PR Checks' || 'CI Build' }
 on:
   pull_request:
     branches: [main, dev, exp]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   push:
     branches: [main, dev, exp]
   workflow_dispatch:
