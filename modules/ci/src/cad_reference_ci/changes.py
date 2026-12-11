@@ -1,5 +1,6 @@
 """Validate an exact hosted checkout and read its complete changed paths."""
 
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -7,6 +8,7 @@ import subprocess
 from .roots import ConfigError, relative
 
 
+_MAX_EVENT_BYTES = 16 * 1024 * 1024
 _SHA = re.compile(r"[0-9a-f]{40}")
 _PR_ACTIONS = {"opened", "synchronize", "reopened", "ready_for_review",
                "converted_to_draft"}
@@ -21,7 +23,8 @@ def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
     if _positive_id(_mapping(_mapping(event).get("repository")).get("id"),
                     "event repository") != repository_id:
         raise ConfigError("event repository identity mismatch")
-    if event_name not in {"pull_request", "push", "workflow_dispatch"}:
+    if not isinstance(event_name, str) or event_name not in {
+            "pull_request", "push", "workflow_dispatch"}:
         raise ConfigError("unsupported event for change planning")
     checkout = _checkout(root)
     result = {
@@ -39,6 +42,28 @@ def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
     if _checkout(root) != checkout:
         raise ConfigError("checkout changed during change planning")
     return result
+
+
+def resolve_hosted(root: Path, env) -> dict:
+    """Read the explicit hosted context and resolve its change evidence."""
+    try:
+        path = Path(env["GITHUB_EVENT_PATH"])
+        with path.open("rb") as stream:
+            data = stream.read(_MAX_EVENT_BYTES + 1)
+        if len(data) > _MAX_EVENT_BYTES:
+            raise ConfigError("hosted event exceeds size bound")
+        event = json.loads(data)
+        raw_id = env["GITHUB_REPOSITORY_ID"]
+        if not re.fullmatch(r"[1-9][0-9]*", raw_id):
+            raise ConfigError("invalid hosted repository ID")
+        event_name = env["GITHUB_EVENT_NAME"]
+        event_sha = env["GITHUB_SHA"]
+        source_ref = env["GITHUB_REF"]
+        repository_id = int(raw_id)
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        raise ConfigError("cannot read hosted event context") from exc
+    return resolve(root, event_name, event, event_sha=event_sha,
+                   repository_id=repository_id, source_ref=source_ref)
 
 
 def _pull_request(root, event, source_ref, result):
@@ -76,10 +101,10 @@ def _pull_request(root, event, source_ref, result):
                  "PR_HEAD_MERGE_BASE")
     elif checkout == result["event_sha"]:
         try:
-            parents = _git(root, "rev-list", "--parents", "-n1", checkout).decode().split()
+            parents = _commit_parents(root, checkout)
         except (OSError, subprocess.CalledProcessError) as exc:
             raise ConfigError("cannot verify PR merge parents") from exc
-        if parents != [checkout, base_sha, head_sha]:
+        if parents != [base_sha, head_sha]:
             raise ConfigError("PR merge parents differ from event base/head")
         _compare(root, result, base_sha, checkout, "PR_MERGE_PARENTS")
     else:
@@ -117,11 +142,21 @@ def _branch_event(root, event, source_ref, result):
     _compare(root, result, before, result["checkout_sha"], "PUSH_ANCESTOR")
 
 
+def _commit_parents(root, checkout):
+    # A shallow boundary affects traversal, not the actual commit headers.
+    raw = _git(root, "cat-file", "commit", checkout)
+    header, separator, _ = raw.partition(b"\n\n")
+    if not separator:
+        raise ConfigError("invalid commit object")
+    return [line[7:].decode("ascii") for line in header.splitlines()
+            if line.startswith(b"parent ")]
+
+
 def _compare(root, result, base, head, reason):
     result.update(comparison_base=base, comparison_head=head)
     try:
         output = _git(root, "diff", "--no-ext-diff", "--no-renames",
-                      "--name-only", "-z", base, head, "--")
+                      "--ignore-submodules=none", "--name-only", "-z", base, head, "--")
     except (OSError, subprocess.CalledProcessError):
         result["comparison_reason"] = "DIFF_UNAVAILABLE"
         return
@@ -186,4 +221,4 @@ def _valid_sha(value):
 
 def _git(root, *args):
     return subprocess.check_output(
-        ["git", "-C", str(root), *args], stderr=subprocess.DEVNULL)
+        ["git", "--no-replace-objects", "-C", str(root), *args], stderr=subprocess.DEVNULL)

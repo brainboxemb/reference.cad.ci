@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 from time import perf_counter
 
@@ -60,6 +61,8 @@ def main():
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--modules", action="store_true", help="Run all configured shared-module tests")
     actions.add_argument("--projects", action="store_true", help="Run selected project host tests")
+    actions.add_argument("--plan-changes", action="store_true",
+                         help="Read exact hosted change evidence without running tests")
     parser.add_argument("--scope", choices=["main", "test", "dev", "exp"])
     parser.add_argument("--changed", nargs="*", default=None)
     parser.add_argument("--evidence", type=Path)
@@ -70,6 +73,15 @@ def main():
     args = parser.parse_args()
     fields = (args.project, args.id, args.request, args.output)
     project_fields = (args.scope, args.changed, args.evidence)
+    if args.plan_changes:
+        if any(value is not None for value in (*fields, *project_fields)):
+            parser.error("--plan-changes cannot be combined with execution options")
+        try:
+            result = changes.resolve_hosted(args.root, os.environ)
+        except ConfigError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
+        return 0
     if args.modules:
         if any(value is not None for value in (*fields, *project_fields)):
             parser.error("--modules cannot be combined with Job or project options")

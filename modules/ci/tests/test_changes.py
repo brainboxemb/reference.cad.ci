@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -38,6 +39,24 @@ class ChangeEvidenceTests(unittest.TestCase):
                 changes.resolve(Path("."), "workflow_dispatch", event,
                                 event_sha="a" * 40, repository_id=1,
                                 source_ref="refs/heads/dev")
+
+    def test_invalid_hosted_context_rejected_before_git(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            event = Path(tmp) / "event.json"
+            event.write_text("{}", encoding="utf-8")
+            env = {"GITHUB_EVENT_PATH": str(event), "GITHUB_REPOSITORY_ID": "invalid"}
+            with patch.object(changes, "_git") as git:
+                for values in ({}, env):
+                    with self.subTest(env=values), self.assertRaises(ConfigError):
+                        changes.resolve_hosted(Path("."), values)
+                git.assert_not_called()
+
+    def test_gitlink_comparison_disables_ignore_configuration(self):
+        result = {"changed_paths": None}
+        with patch.object(changes, "_git", return_value=b"dependency\0") as git:
+            changes._compare(Path("."), result, "a" * 40, "b" * 40, "PUSH_ANCESTOR")
+        self.assertIn("--ignore-submodules=none", git.call_args.args)
+        self.assertEqual(["dependency"], result["changed_paths"])
 
     def test_invalid_event_rejected_before_git(self):
         with patch.object(changes, "_git") as git:
