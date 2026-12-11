@@ -69,6 +69,19 @@ class ChangeEvidenceTests(unittest.TestCase):
                 }, actual)
                 git.assert_not_called()
 
+    def test_invalid_tree_inventory(self):
+        for output in (b"partial", b"100644 blob invalid\tci.yml\0",
+                       b"100644 blob " + b"a" * 40 + b"\t../ci.yml\0"):
+            with self.subTest(output=output), self.assertRaises(ConfigError):
+                changes._tree_entries(output)
+
+    def test_configuration_recheck_rejects_changed_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ci.yml").write_text("schema: 1\n", encoding="utf-8")
+            with self.assertRaisesRegex(ConfigError, "changed during planning"):
+                changes.require_configuration(root, {"ci.yml": "0" * 64})
+
     def test_invalid_event_rejected_before_git(self):
         with patch.object(changes, "_git") as git:
             with self.assertRaises(ConfigError):

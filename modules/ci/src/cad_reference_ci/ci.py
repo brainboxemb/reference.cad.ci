@@ -3,11 +3,12 @@
 import argparse
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from time import perf_counter
 
 from . import changes, jobs, module_checks, project_checks
-from .roots import ConfigError, contained, mapping
+from .items import discover_modules
+from .roots import ConfigError, contained, load_roots, mapping
 
 
 def plan_consumer(root, event_name, event, *, event_sha, repository_id, source_ref):
@@ -16,6 +17,27 @@ def plan_consumer(root, event_name, event, *, event_sha, repository_id, source_r
     evidence = plan_changes(root, event_name, event, event_sha=event_sha,
                             repository_id=repository_id, source_ref=source_ref)
     return _consumer_plan(root, evidence)
+
+
+def verify_consumer_plan(root, plan, event_name, event, *, event_sha,
+                         repository_id, source_ref):
+    """Verify a retained plan against independently supplied event inputs."""
+    if (not isinstance(plan, dict) or type(plan.get("schema")) is not int
+            or plan["schema"] != 1 or plan.get("kind") != "consumer-plan"):
+        raise ConfigError("invalid consumer plan")
+    data = dict(plan)
+    digest = data.pop("plan_sha256", None)
+    try:
+        valid_digest = digest == jobs.digest(data)
+    except (TypeError, ValueError) as exc:
+        raise ConfigError("invalid consumer plan fields") from exc
+    if not valid_digest:
+        raise ConfigError("consumer plan digest mismatch")
+    actual = plan_consumer(root, event_name, event, event_sha=event_sha,
+                           repository_id=repository_id, source_ref=source_ref)
+    if actual != plan:
+        raise ConfigError("consumer plan differs from exact event, source or configuration")
+    return actual
 
 
 def plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref,
@@ -137,7 +159,9 @@ def _consumer_plan(root, evidence):
     try:
         route = route_for_ci(evidence)
         changes.require_clean_checkout(root, evidence["checkout_sha"])
-        config = mapping(contained(root, Path("ci.yml")))
+        root_identity = changes.configuration_identity(root, evidence["checkout_sha"],
+                                                       ["ci.yml"])
+        config = mapping(contained(root, PurePosixPath("ci.yml")))
         if "branches" in config:
             if not isinstance(config["branches"], dict):
                 raise ConfigError("invalid integrated branches mapping")
@@ -150,14 +174,46 @@ def _consumer_plan(root, evidence):
     else:
         scope, reason = "full", "FIXTURE_FULL_SCOPE"
     paths = evidence["changed_paths"]
+    roots = load_roots(root)
+    modules = discover_modules(root, roots)
+    configuration = changes.configuration_identity(
+        root, evidence["checkout_sha"],
+        _configuration_paths(root, evidence["checkout_sha"], roots, modules))
+    if configuration["ci.yml"] != root_identity["ci.yml"]:
+        raise ConfigError("root configuration changed during planning")
     result = {
+        "schema": 1, "kind": "consumer-plan",
         "source": evidence, "route": route, "scope": scope, "scope_reason": reason,
-        "modules": plan_modules(root, None if scope == "full" else paths),
-        "host_checks": plan_host_checks(root, branch=evidence["source_branch"],
-                                        scope=scope, changed=paths),
+        "configuration": configuration,
+        "modules": module_checks.resolve_plan(
+            root, None if scope == "full" else paths, modules=modules),
+        "host_checks": project_checks.resolve_required_plan(
+            root, branch=evidence["source_branch"], scope=scope, changed=paths,
+            roots=roots),
     }
+    changes.require_configuration(root, configuration)
     changes.require_clean_checkout(root, evidence["checkout_sha"])
-    return result
+    return {**result, "plan_sha256": jobs.digest(result)}
+
+
+def _configuration_paths(root, sha, roots, modules):
+    paths = {"ci.yml"}
+    for project in roots.projects:
+        paths.update((project.path / name).as_posix()
+                     for name in ("ci.yml", "build.yml"))
+    discovered = {(module.root.relative_to(root) / "ci.yml").as_posix()
+                  for module in modules}
+    committed = {
+        name for name in changes.tracked_paths(root, sha, roots.modules.as_posix())
+        if PurePosixPath(name).name == "ci.yml"
+        and PurePosixPath(name).parent.parent == roots.modules
+    }
+    if discovered != committed:
+        raise ConfigError("module configuration inventory differs from committed source")
+    for module in modules:
+        paths.update((module.root.relative_to(root) / name).as_posix()
+                     for name in ("ci.yml", "pyproject.toml"))
+    return sorted(paths)
 
 
 if __name__ == "__main__":

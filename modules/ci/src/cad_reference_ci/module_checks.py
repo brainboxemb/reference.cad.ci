@@ -9,9 +9,10 @@ from .roots import load_roots
 from .runner import execute
 
 
-def resolve_plan(repo: Path, changed=None) -> dict:
+def resolve_plan(repo: Path, changed=None, *, modules=None) -> dict:
     """Return affected shared-module checks and one decision per owner."""
-    modules = discover_modules(repo, load_roots(repo))
+    if modules is None:
+        modules = discover_modules(repo, load_roots(repo))
     selected, reasons = select_affected(modules, changed)
     return {
         "include": [{"module": item.id} for item in selected],

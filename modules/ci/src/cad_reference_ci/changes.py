@@ -1,14 +1,16 @@
 """Validate an exact hosted checkout and read its complete changed paths."""
 
+import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
 
-from .roots import ConfigError, relative
+from .roots import ConfigError, contained, relative
 
 
 _MAX_EVENT_BYTES = 16 * 1024 * 1024
+_MAX_CONFIG_BYTES = 1024 * 1024
 _SHA = re.compile(r"[0-9a-f]{40}")
 _PR_ACTIONS = {"opened", "synchronize", "reopened", "ready_for_review",
                "converted_to_draft"}
@@ -86,6 +88,65 @@ def require_clean_checkout(root: Path, sha: str) -> None:
             raise ConfigError("consumer planning requires a clean checkout")
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ConfigError("cannot verify consumer checkout") from exc
+
+
+def tracked_paths(root: Path, sha: str, prefix: str) -> list[str]:
+    """List committed paths beneath a literal repository-relative prefix."""
+    sha = _required_sha(sha, "configuration source")
+    prefix = relative(prefix).as_posix()
+    try:
+        data = _git(root, "--literal-pathspecs", "ls-tree", "-r", "--name-only",
+                    "-z", sha, "--", prefix)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ConfigError("cannot read committed configuration inventory") from exc
+    return _paths(data)
+
+
+def configuration_identity(root: Path, sha: str, paths) -> dict[str, str]:
+    """Bind configuration to tracked regular files and exact committed bytes."""
+    root = root.resolve()
+    sha = _required_sha(sha, "configuration source")
+    names = sorted({relative(path).as_posix() for path in paths})
+    if not names:
+        raise ConfigError("empty configuration inventory")
+    try:
+        raw = _git(root, "--literal-pathspecs", "ls-tree", "-r", "-z",
+                   sha, "--", *names)
+        entries = _tree_entries(raw)
+        identities = {}
+        for name in names:
+            target = contained(root, relative(name))
+            row = entries.get(name)
+            if (row is None or row[0] not in ("100644", "100755")
+                    or row[1] != "blob" or not target.is_file()):
+                raise ConfigError(f"configuration is not a tracked regular file: {name}")
+            size = int(_git(root, "cat-file", "-s", row[2]).strip())
+            if not 0 <= size <= _MAX_CONFIG_BYTES or target.stat().st_size != size:
+                raise ConfigError(f"configuration size mismatch or bound exceeded: {name}")
+            committed = _git(root, "cat-file", "blob", row[2])
+            with target.open("rb") as stream:
+                actual = stream.read(_MAX_CONFIG_BYTES + 1)
+            if len(committed) != size or actual != committed:
+                raise ConfigError(f"configuration differs from committed source: {name}")
+            identities[name] = hashlib.sha256(committed).hexdigest()
+    except ConfigError:
+        raise
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        raise ConfigError("cannot bind committed configuration") from exc
+    return identities
+
+
+def require_configuration(root: Path, identities: dict[str, str]) -> None:
+    """Recheck the bound configuration after planning without reading Git again."""
+    for name, digest in identities.items():
+        target = contained(root, relative(name))
+        try:
+            with target.open("rb") as stream:
+                data = stream.read(_MAX_CONFIG_BYTES + 1)
+        except OSError as exc:
+            raise ConfigError(f"cannot recheck configuration: {name}") from exc
+        if len(data) > _MAX_CONFIG_BYTES or hashlib.sha256(data).hexdigest() != digest:
+            raise ConfigError(f"configuration changed during planning: {name}")
 
 
 def validate_branch(root: Path, value: str) -> str:
@@ -227,6 +288,24 @@ def _paths(output):
     for path in paths:
         relative(path)
     return sorted(set(paths))
+
+
+def _tree_entries(output):
+    if output and not output.endswith(b"\0"):
+        raise ConfigError("incomplete Git tree inventory")
+    entries = {}
+    try:
+        for record in output.split(b"\0")[:-1]:
+            header, raw_name = record.split(b"\t", 1)
+            mode, kind, oid = header.decode("ascii").split()
+            name = raw_name.decode("utf-8")
+            relative(name)
+            if name in entries or not _valid_sha(oid):
+                raise ConfigError("invalid Git tree inventory")
+            entries[name] = (mode, kind, oid)
+    except (ValueError, UnicodeError) as exc:
+        raise ConfigError("invalid Git tree inventory") from exc
+    return entries
 
 
 def _checkout(root):

@@ -12,7 +12,8 @@ from .roots import ConfigError, _SCOPE, contained, load_roots, mapping, relative
 from . import changes, runner
 
 
-def resolve_required_plan(repo: Path, *, branch: str, scope: str, changed=None) -> dict:
+def resolve_required_plan(repo: Path, *, branch: str, scope: str, changed=None,
+                          roots=None) -> dict:
     """Resolve ordinary host checks without allowing a request to weaken scope."""
     repo = repo.resolve()
     if scope not in ("full", "affected"):
@@ -21,7 +22,8 @@ def resolve_required_plan(repo: Path, *, branch: str, scope: str, changed=None) 
     if changed is not None and not isinstance(changed, (list, tuple)):
         raise ConfigError("expected changed path inventory")
     paths = None if changed is None else list(changed)
-    roots = load_roots(repo)
+    if roots is None:
+        roots = load_roots(repo)
     affected, reasons = roots.selection(paths)
     affected_ids = {project.id for project in affected}
     selected, decisions = [], []
