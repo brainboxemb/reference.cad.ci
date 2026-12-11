@@ -64,9 +64,7 @@ def execute(root, plan, policy, output):
 
     dependencies = tuple(execution["dependencies"])
     decisions = _decisions(plan)
-    if (list(work) != _ordered_subjects(execution["checks"])
-            or list(work) != [_subject(kind, ident) for kind, ident, selected, _ in decisions if selected]):
-        raise ConfigError("verified selection does not match executable owners")
+    execution_decisions = _execution_decisions(decisions, execution["checks"])
     identity = _identity(plan, policy)
     _require_identity(root, plan)
     output.mkdir(parents=True, exist_ok=False)
@@ -81,9 +79,9 @@ def execute(root, plan, policy, output):
         "dependencies": list(dependencies), **setup,
     })
 
-    results = []
+    recorded = {}
     outcomes = {"module-setup": setup["status"]}
-    for kind, ident, selected, reason in decisions:
+    for kind, ident, selected, reason in execution_decisions:
         subject = _subject(kind, ident)
         if not selected:
             outcome = _not_run("skipped", "NOT_SELECTED")
@@ -102,9 +100,10 @@ def execute(root, plan, policy, output):
             "subject": subject, "selected": selected, "selection_reason": reason,
             **outcome,
         })
-        results.append({"subject": subject, "status": outcome["status"],
-                        "receipt": receipt_path})
+        recorded[subject] = {"subject": subject, "status": outcome["status"],
+                             "receipt": receipt_path}
 
+    results = [recorded[_subject(kind, ident)] for kind, ident, _, _ in decisions]
     _require_identity(root, plan)
     _require_records(output, records)
     failed = setup["status"] == "failure" or any(
@@ -128,6 +127,7 @@ def verify_result(root, plan, policy, output):
     output = output.resolve()
     result, summary = _read_record(output, "consumer-result.json")
     decisions = _decisions(plan)
+    execution_decisions = _execution_decisions(decisions, plan["execution"]["checks"])
     names = {"consumer-plan.json", "policy.json", "setup.json"}
     names.update(_receipt_path(kind, ident) for kind, ident, _, _ in decisions)
     evidence = result.get("evidence")
@@ -155,10 +155,10 @@ def verify_result(root, plan, policy, output):
                             "runtime": execution["runtime"],
                             "dependencies": execution["dependencies"], **setup_outcome})
     required = {row["subject"]: row["requires"] for row in execution["checks"]}
-    checks = []
+    recorded = {}
     outcomes = {"module-setup": setup_outcome["status"]}
     elapsed = setup_outcome["elapsed_seconds"]
-    for kind, ident, selected, reason in decisions:
+    for kind, ident, selected, reason in execution_decisions:
         subject = _subject(kind, ident)
         name = _receipt_path(kind, ident)
         row = _read_checked(output, records, name)
@@ -172,8 +172,9 @@ def verify_result(root, plan, policy, output):
         _require_record(row, {"schema": 1, "kind": "consumer-check-result", **identity,
                               "subject": subject, "selected": selected,
                               "selection_reason": reason, **outcome})
-        checks.append({"subject": subject, "status": outcome["status"], "receipt": name})
+        recorded[subject] = {"subject": subject, "status": outcome["status"], "receipt": name}
         elapsed += outcome["elapsed_seconds"]
+    checks = [recorded[_subject(kind, ident)] for kind, ident, _, _ in decisions]
     failed = setup_outcome["status"] == "failure" or any(
         row["status"] not in ("success", "skipped") for row in checks)
     duration = result.get("elapsed_seconds")
@@ -197,6 +198,18 @@ def _ordered_subjects(checks):
         graph[row["subject"]] = row["requires"]
     ordered = dependencies.prerequisite_order(graph, tuple(graph))
     return [subject for subject in ordered if subject != "module-setup"]
+
+
+def _execution_decisions(decisions, checks):
+    by_subject = {_subject(kind, ident): (kind, ident, selected, reason)
+                  for kind, ident, selected, reason in decisions}
+    selected = {name for name, row in by_subject.items() if row[2]}
+    subjects = [row["subject"] for row in checks]
+    if (len(by_subject) != len(decisions) or set(subjects) != selected
+            or subjects != _ordered_subjects(checks)):
+        raise ConfigError("verified selection does not match executable owners or order")
+    excluded = [row for row in decisions if not row[2]]
+    return excluded + [by_subject[subject] for subject in subjects]
 
 
 def _blocked_reason(required, outcomes):
