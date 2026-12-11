@@ -11,6 +11,9 @@ from .items import classify_paths, discover_modules
 from .roots import ConfigError, contained, load_roots, mapping
 
 
+_MAX_PLAN_BYTES = 16 * 1024 * 1024
+
+
 def plan_consumer(root, event_name, event, *, event_sha, repository_id, source_ref):
     """Compose the initial integrated fixture plan without executing it."""
     root = Path(root).resolve()
@@ -149,6 +152,8 @@ def main():
                          help="Read exact hosted change evidence without running tests")
     actions.add_argument("--plan-consumer", action="store_true",
                          help="Compose an integrated consumer plan without running tests")
+    actions.add_argument("--run-consumer", action="store_true",
+                         help="Execute a retained isolated consumer PR plan")
     parser.add_argument("--draft-feedback", action="store_true",
                         help="Also compare the previous head of a draft PR")
     parser.add_argument("--scope", choices=["main", "test", "dev", "exp"])
@@ -175,6 +180,18 @@ def main():
             parser.error(str(exc))
         print(json.dumps(result, indent=2))
         return 0
+    if args.run_consumer:
+        if (args.project is not None or args.id is not None
+                or args.request is None or args.output is None
+                or any(value is not None for value in project_fields)):
+            parser.error("--run-consumer requires --request and --output only")
+        try:
+            result = run_consumer(args.root, _read_consumer_plan(args.request),
+                                  **changes.hosted_inputs(os.environ), output=args.output)
+        except ConfigError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
+        return int(result["conclusion"] != "success")
     if args.modules:
         if any(value is not None for value in (*fields, *project_fields)):
             parser.error("--modules cannot be combined with Job or project options")
@@ -193,6 +210,19 @@ def main():
     request = json.loads(args.request.read_text(encoding="utf-8"))
     result = run_job(args.root, args.project, args.id, request, args.output)
     return int(result["conclusion"] != "success")
+
+
+def _read_consumer_plan(path):
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(_MAX_PLAN_BYTES + 1)
+        if len(raw) > _MAX_PLAN_BYTES:
+            raise ConfigError("retained consumer plan exceeds size bound")
+        return json.loads(raw)
+    except ConfigError:
+        raise
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ConfigError("cannot read retained consumer plan") from exc
 
 
 def _consumer_plan(root, evidence):

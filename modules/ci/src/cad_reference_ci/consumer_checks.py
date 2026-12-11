@@ -91,7 +91,7 @@ def execute(root, plan, policy, output):
 
 
 def _require_identity(root, plan):
-    changes.require_clean_checkout(root, plan["source"]["checkout_sha"])
+    changes.require_execution_checkout(root, plan["source"]["checkout_sha"])
     changes.require_configuration(root, plan["configuration"])
 
 

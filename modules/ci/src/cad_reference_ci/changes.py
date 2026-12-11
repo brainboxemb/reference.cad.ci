@@ -54,6 +54,11 @@ def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
 
 def resolve_hosted(root: Path, env, *, draft_feedback: bool = False) -> dict:
     """Read the explicit hosted context and resolve its change evidence."""
+    return resolve(root, **hosted_inputs(env), draft_feedback=draft_feedback)
+
+
+def hosted_inputs(env) -> dict:
+    """Read bounded event inputs shared by planning and isolated execution."""
     try:
         path = Path(env["GITHUB_EVENT_PATH"])
         with path.open("rb") as stream:
@@ -72,9 +77,8 @@ def resolve_hosted(root: Path, env, *, draft_feedback: bool = False) -> dict:
         raise
     except (KeyError, OSError, TypeError, ValueError) as exc:
         raise ConfigError("cannot read hosted event context") from exc
-    return resolve(root, event_name, event, event_sha=event_sha,
-                   repository_id=repository_id, source_ref=source_ref,
-                   draft_feedback=draft_feedback)
+    return {"event_name": event_name, "event": event, "event_sha": event_sha,
+            "repository_id": repository_id, "source_ref": source_ref}
 
 
 def require_clean_checkout(root: Path, sha: str) -> None:
@@ -88,6 +92,21 @@ def require_clean_checkout(root: Path, sha: str) -> None:
             raise ConfigError("consumer planning requires a clean checkout")
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ConfigError("cannot verify consumer checkout") from exc
+
+
+def require_execution_checkout(root: Path, sha: str) -> None:
+    """Require the fresh, fully visible checkout used by isolated execution."""
+    require_clean_checkout(root, sha)
+    try:
+        index = _git(root, "ls-files", "-v", "-z")
+        if (not index.endswith(b"\0")
+                or any(not row.startswith(b"H ") for row in index.split(b"\0")[:-1])):
+            raise ConfigError("isolated execution requires ordinary tracked index entries")
+        if _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all",
+                "--ignored=matching", "--ignore-submodules=none"):
+            raise ConfigError("isolated execution requires a clean checkout without ignored files")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ConfigError("cannot verify isolated execution checkout") from exc
 
 
 def committed_entries(root: Path, sha: str, paths) -> dict:
