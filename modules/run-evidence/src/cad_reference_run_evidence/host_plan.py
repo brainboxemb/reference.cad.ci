@@ -18,16 +18,41 @@ _CHECK_REASONS = {"LEGACY_OWNER", "HOST_TEST_TASK_NOT_SELECTED", "HOST_TESTS_NOT
                   "HOST_TESTS_SELECTED"}
 
 
-def _path(value, *, root=False):
-    return (isinstance(value, str) and len(value) <= 512
-            and (value == "." and root or
-                 re.fullmatch(r"[A-Za-z0-9._/-]+", value)
-                 and all(p not in {"", ".", ".."} and p.casefold() != ".git"
-                         for p in value.split("/"))))
-
-
-def _id(value):
-    return isinstance(value, str) and _ID.fullmatch(value)
+def ingest_plan(records, run, artifact, data):
+    try:
+        row = validate(decode_archive(data, artifact["digest"], "host-plan.json"), run)
+    except (TypeError, KeyError, OverflowError) as exc:
+        raise EvidenceError("invalid host plan data") from None
+    trust = "producer-reported-not-qualification"
+    provenance = {k: artifact[k] for k in ("id", "name", "digest", "size_in_bytes", "expires_at")}
+    records["plan.json"] = {
+        "schema": 1, "availability": "producer-reported", "trust": trust,
+        "scope": row["scope"], "source_sha": row["source_sha"],
+        "changed_paths": row["changed_paths"], "plan": row["plan"],
+        "plan_sha256": row["plan_sha256"], "artifact": provenance,
+    }
+    records["decisions.json"] = {
+        "schema": 1, "availability": "producer-reported", "trust": trust,
+        "owner": "ci", "scope": row["scope"], "decisions": row["decisions"],
+    }
+    config = records["configuration.json"]
+    # normalize initially shares its unavailable dict with other sections.
+    records["configuration.json"] = {
+        **config, "schema": 1, "availability": "producer-reported",
+        "effective": {"host-checks": row["effective_configuration"]},
+        "reason": "FULL_EFFECTIVE_CONFIGURATION_NOT_COLLECTED",
+    }
+    records["timing.json"]["host_planning"] = {
+        "elapsed_seconds": row["elapsed_seconds"], "basis": "producer-monotonic", "trust": trust,
+    }
+    manifest = records["manifest.json"]
+    manifest["host_plan"] = {"availability": "producer-reported", "artifact_id": artifact["id"],
+                             "trust": "diagnostic-only"}
+    remaining = [field for field in manifest["missing"]
+                 if field not in {"plan", "decisions", "effective-configuration"}]
+    manifest["missing"] = remaining + ["full-repository-plan", "full-decision-coverage",
+                                       "full-effective-configuration"]
+    return records
 
 
 def validate(row, run):
@@ -119,38 +144,13 @@ def validate(row, run):
     return row
 
 
-def ingest_plan(records, run, artifact, data):
-    try:
-        row = validate(decode_archive(data, artifact["digest"], "host-plan.json"), run)
-    except (TypeError, KeyError, OverflowError) as exc:
-        raise EvidenceError("invalid host plan data") from None
-    trust = "producer-reported-not-qualification"
-    provenance = {k: artifact[k] for k in ("id", "name", "digest", "size_in_bytes", "expires_at")}
-    records["plan.json"] = {
-        "schema": 1, "availability": "producer-reported", "trust": trust,
-        "scope": row["scope"], "source_sha": row["source_sha"],
-        "changed_paths": row["changed_paths"], "plan": row["plan"],
-        "plan_sha256": row["plan_sha256"], "artifact": provenance,
-    }
-    records["decisions.json"] = {
-        "schema": 1, "availability": "producer-reported", "trust": trust,
-        "owner": "ci", "scope": row["scope"], "decisions": row["decisions"],
-    }
-    config = records["configuration.json"]
-    # normalize initially shares its unavailable dict with other sections.
-    records["configuration.json"] = {
-        **config, "schema": 1, "availability": "producer-reported",
-        "effective": {"host-checks": row["effective_configuration"]},
-        "reason": "FULL_EFFECTIVE_CONFIGURATION_NOT_COLLECTED",
-    }
-    records["timing.json"]["host_planning"] = {
-        "elapsed_seconds": row["elapsed_seconds"], "basis": "producer-monotonic", "trust": trust,
-    }
-    manifest = records["manifest.json"]
-    manifest["host_plan"] = {"availability": "producer-reported", "artifact_id": artifact["id"],
-                             "trust": "diagnostic-only"}
-    remaining = [field for field in manifest["missing"]
-                 if field not in {"plan", "decisions", "effective-configuration"}]
-    manifest["missing"] = remaining + ["full-repository-plan", "full-decision-coverage",
-                                       "full-effective-configuration"]
-    return records
+def _path(value, *, root=False):
+    return (isinstance(value, str) and len(value) <= 512
+            and (value == "." and root or
+                 re.fullmatch(r"[A-Za-z0-9._/-]+", value)
+                 and all(p not in {"", ".", ".."} and p.casefold() != ".git"
+                         for p in value.split("/"))))
+
+
+def _id(value):
+    return isinstance(value, str) and _ID.fullmatch(value)

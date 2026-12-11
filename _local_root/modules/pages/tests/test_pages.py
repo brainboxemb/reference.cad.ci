@@ -21,11 +21,6 @@ pages = load("pages")
 publisher = load("publish_pages")
 
 
-def git(path, *args):
-    return subprocess.check_output(["git", "-C", str(path), *args], text=True,
-                                   stderr=subprocess.STDOUT).strip()
-
-
 class PagesTests(unittest.TestCase):
     def test_local_workflow_is_independent_and_pr_read_only(self):
         import yaml
@@ -123,3 +118,8 @@ class PublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MAIN changed"):
                 publisher.publish(repo, site, sha)
             self.assertEqual(first, git(remote, "rev-parse", "refs/heads/gh-pages"))
+
+
+def git(path, *args):
+    return subprocess.check_output(["git", "-C", str(path), *args], text=True,
+                                   stderr=subprocess.STDOUT).strip()

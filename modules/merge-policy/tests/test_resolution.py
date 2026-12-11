@@ -7,16 +7,6 @@ from cad_model_merge_policy.resolution import (
 
 
 class ResolutionTests(unittest.TestCase):
-    def command(self):
-        return "\n".join(
-            [
-                "/merge-resolved",
-                "base " + "a" * 40,
-                "head " + "b" * 40,
-                "resolution-pr 42",
-                "resolution resolve/42-dev-exp " + "c" * 40 + " " + "d" * 40,
-            ]
-        )
 
     def test_parser_binds_exact_reviewed_evidence(self):
         value = parse_resolution_command(self.command())
@@ -69,6 +59,17 @@ class ResolutionTests(unittest.TestCase):
                 expected_tree="d" * 40,
                 expected_parents=("a" * 40, "b" * 40),
             )
+
+    def command(self):
+        return "\n".join(
+            [
+                "/merge-resolved",
+                "base " + "a" * 40,
+                "head " + "b" * 40,
+                "resolution-pr 42",
+                "resolution resolve/42-dev-exp " + "c" * 40 + " " + "d" * 40,
+            ]
+        )
 
 
 if __name__ == "__main__":

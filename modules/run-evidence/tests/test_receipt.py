@@ -11,45 +11,6 @@ from cad_reference_run_evidence.receipt import decode_archive, ingest, select_ar
 from test_record import attempt, REPO, SHA, BASE, RAW
 
 
-def fixture():
-    run = attempt()
-    receipt = {
-        "schema": 1, "kind": "producer-receipt", "repository": REPO, "repository_id": 42,
-        "run_id": 123, "attempt": 1, "event": "pull_request",
-        "event_sha": "c" * 40, "source_ref": "refs/pull/8/merge",
-        "checkout_sha": SHA, "checkout_tree": "d" * 40, "checkout_basis": "pr-head",
-        "workflow_ref": REPO + "/.github/workflows/ci.yml@refs/pull/8/merge",
-        "workflow_sha": "e" * 40,
-        "pr": {"number": 8, "head_ref": "issue/8", "head_sha": SHA,
-               "head_repository_id": 42, "base_ref": "dev", "base_sha": BASE},
-        "requested_configuration": [{"path": "ci.yml", "source_sha": SHA,
-                                     "size": 20, "sha256": "f" * 64}],
-        "effective_configuration": None, "effective_configuration_reason": "RESOLUTION_OWNED_BY_CI",
-    }
-    return run, receipt
-
-
-def zip_bytes(raw, name="receipt.json", extra=False):
-    target = io.BytesIO()
-    with ZipFile(target, "w") as archive:
-        archive.writestr(name, raw)
-        if extra:
-            archive.writestr("extra.py", "not executed")
-    return target.getvalue()
-
-
-def digest(data):
-    return "sha256:" + hashlib.sha256(data).hexdigest()
-
-
-def artifact(run, data):
-    return {"id": 100, "name": "producer-receipt-123-1-run-evidence",
-            "size_in_bytes": len(data), "digest": digest(data), "expired": False,
-            "expires_at": "2027-03-10T00:00:00Z",
-            "workflow_run": {"id": 123, "repository_id": 42, "head_repository_id": 42,
-                             "head_sha": SHA, "head_branch": run["head_branch"]}}
-
-
 class ReceiptTests(unittest.TestCase):
     def setUp(self):
         self.run, self.receipt = fixture()
@@ -104,3 +65,42 @@ class ReceiptTests(unittest.TestCase):
     def test_current_pr_head_can_move_without_changing_original_receipt(self):
         self.run["pull_requests"][0]["head"]["sha"] = "9" * 40
         self.assertEqual(self.receipt, validate_receipt(self.receipt, self.run))
+
+
+def fixture():
+    run = attempt()
+    receipt = {
+        "schema": 1, "kind": "producer-receipt", "repository": REPO, "repository_id": 42,
+        "run_id": 123, "attempt": 1, "event": "pull_request",
+        "event_sha": "c" * 40, "source_ref": "refs/pull/8/merge",
+        "checkout_sha": SHA, "checkout_tree": "d" * 40, "checkout_basis": "pr-head",
+        "workflow_ref": REPO + "/.github/workflows/ci.yml@refs/pull/8/merge",
+        "workflow_sha": "e" * 40,
+        "pr": {"number": 8, "head_ref": "issue/8", "head_sha": SHA,
+               "head_repository_id": 42, "base_ref": "dev", "base_sha": BASE},
+        "requested_configuration": [{"path": "ci.yml", "source_sha": SHA,
+                                     "size": 20, "sha256": "f" * 64}],
+        "effective_configuration": None, "effective_configuration_reason": "RESOLUTION_OWNED_BY_CI",
+    }
+    return run, receipt
+
+
+def zip_bytes(raw, name="receipt.json", extra=False):
+    target = io.BytesIO()
+    with ZipFile(target, "w") as archive:
+        archive.writestr(name, raw)
+        if extra:
+            archive.writestr("extra.py", "not executed")
+    return target.getvalue()
+
+
+def digest(data):
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def artifact(run, data):
+    return {"id": 100, "name": "producer-receipt-123-1-run-evidence",
+            "size_in_bytes": len(data), "digest": digest(data), "expired": False,
+            "expires_at": "2027-03-10T00:00:00Z",
+            "workflow_run": {"id": 123, "repository_id": 42, "head_repository_id": 42,
+                             "head_sha": SHA, "head_branch": run["head_branch"]}}

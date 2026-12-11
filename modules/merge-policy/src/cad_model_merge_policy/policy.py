@@ -1,15 +1,5 @@
 """Classify allowed branch integrations."""
 
-class MergePolicyError(RuntimeError):
-    """Branch integration violates project policy."""
-
-
-def is_main_governance(*, head: str, base: str) -> bool:
-    """Return whether this is the narrow main-owned governance-docs lane."""
-
-    return base == "main" and head.startswith("docs/")
-
-
 _PERMANENT_MERGES = frozenset({
     ("dev", "main"),
     ("main", "dev"),
@@ -18,10 +8,8 @@ _PERMANENT_MERGES = frozenset({
 })
 
 
-def is_permanent_merge(*, head: str, base: str) -> bool:
-    """Return whether this exact permanent direction requires a merge commit."""
-
-    return (head, base) in _PERMANENT_MERGES
+class MergePolicyError(RuntimeError):
+    """Branch integration violates project policy."""
 
 
 def merge_method(*, head: str, base: str) -> str:
@@ -36,3 +24,15 @@ def merge_method(*, head: str, base: str) -> str:
     if base == "main" and head.startswith("release/"):
         return "squash"
     raise MergePolicyError(f"unsupported branch integration: {head} -> {base}")
+
+
+def is_main_governance(*, head: str, base: str) -> bool:
+    """Return whether this is the narrow main-owned governance-docs lane."""
+
+    return base == "main" and head.startswith("docs/")
+
+
+def is_permanent_merge(*, head: str, base: str) -> bool:
+    """Return whether this exact permanent direction requires a merge commit."""
+
+    return (head, base) in _PERMANENT_MERGES

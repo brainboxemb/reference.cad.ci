@@ -11,48 +11,10 @@ from test_record import REPO, SHA, RAW
 from test_receipt import fixture, zip_bytes, artifact
 
 
-def plan_fixture():
-    run, _ = fixture()
-    plan = {"include": [{"project": "lib"}], "without_host_tests": ["cad"]}
-    row = {
-        "schema": 1, "kind": "host-check-plan", "owner": "ci", "scope": "host-checks-only",
-        "source_sha": SHA, "source_identity_basis": "producer-checkout",
-        "changed_paths": None, "elapsed_seconds": 0.02,
-        "effective_configuration": {
-            "modules_root": "modules", "build_root": "build",
-            "projects": [{"id": "cad", "path": "cad", "profile": "catalog"},
-                         {"id": "lib", "path": "lib", "profile": "library"}],
-            "evaluated_host_checks": [
-                {"project": "cad", "profile": "catalog", "test_requested": True,
-                 "source": None, "tests": None},
-                {"project": "lib", "profile": "library", "test_requested": True,
-                 "source": "src", "tests": "tests"},
-            ],
-        },
-        "decisions": [
-            {"subject": "project:cad", "selected": True, "reason": "FULL_REQUESTED"},
-            {"subject": "project:cad:host-tests", "selected": False,
-             "reason": "HOST_TESTS_NOT_CONFIGURED"},
-            {"subject": "project:lib", "selected": True, "reason": "FULL_REQUESTED"},
-            {"subject": "project:lib:host-tests", "selected": True, "reason": "HOST_TESTS_SELECTED"},
-        ],
-        "plan": plan,
-        "plan_sha256": hashlib.sha256(json.dumps(plan, sort_keys=True,
-            separators=(",", ":")).encode()).hexdigest(),
-    }
-    return run, row
-
-
 class HostPlanTests(unittest.TestCase):
+
     def setUp(self):
         self.run, self.row = plan_fixture()
-
-    def ingest(self, row):
-        data = zip_bytes(json.dumps(row), "host-plan.json")
-        a = dict(artifact(self.run, data), name="host-plan-123-1-multi-root")
-        selected = select_artifact(self.run, [a], kind="host-plan", owner="multi-root")
-        records = normalize(REPO, 123, 1, self.run, [], raw_logs=RAW)
-        return ingest_plan(records, self.run, selected, data)
 
     def test_ingest_records_without_replaying_plan(self):
         result = self.ingest(self.row)
@@ -106,3 +68,42 @@ class HostPlanTests(unittest.TestCase):
         self.row["plan_sha256"] = hashlib.sha256(json.dumps(self.row["plan"], sort_keys=True,
             separators=(",", ":")).encode()).hexdigest()
         self.assertEqual(self.row, validate(self.row, self.run))
+
+    def ingest(self, row):
+        data = zip_bytes(json.dumps(row), "host-plan.json")
+        a = dict(artifact(self.run, data), name="host-plan-123-1-multi-root")
+        selected = select_artifact(self.run, [a], kind="host-plan", owner="multi-root")
+        records = normalize(REPO, 123, 1, self.run, [], raw_logs=RAW)
+        return ingest_plan(records, self.run, selected, data)
+
+
+def plan_fixture():
+    run, _ = fixture()
+    plan = {"include": [{"project": "lib"}], "without_host_tests": ["cad"]}
+    row = {
+        "schema": 1, "kind": "host-check-plan", "owner": "ci", "scope": "host-checks-only",
+        "source_sha": SHA, "source_identity_basis": "producer-checkout",
+        "changed_paths": None, "elapsed_seconds": 0.02,
+        "effective_configuration": {
+            "modules_root": "modules", "build_root": "build",
+            "projects": [{"id": "cad", "path": "cad", "profile": "catalog"},
+                         {"id": "lib", "path": "lib", "profile": "library"}],
+            "evaluated_host_checks": [
+                {"project": "cad", "profile": "catalog", "test_requested": True,
+                 "source": None, "tests": None},
+                {"project": "lib", "profile": "library", "test_requested": True,
+                 "source": "src", "tests": "tests"},
+            ],
+        },
+        "decisions": [
+            {"subject": "project:cad", "selected": True, "reason": "FULL_REQUESTED"},
+            {"subject": "project:cad:host-tests", "selected": False,
+             "reason": "HOST_TESTS_NOT_CONFIGURED"},
+            {"subject": "project:lib", "selected": True, "reason": "FULL_REQUESTED"},
+            {"subject": "project:lib:host-tests", "selected": True, "reason": "HOST_TESTS_SELECTED"},
+        ],
+        "plan": plan,
+        "plan_sha256": hashlib.sha256(json.dumps(plan, sort_keys=True,
+            separators=(",", ":")).encode()).hexdigest(),
+    }
+    return run, row

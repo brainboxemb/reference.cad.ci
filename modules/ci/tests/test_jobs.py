@@ -12,6 +12,7 @@ from cad_reference_ci.roots import ConfigError
 
 
 class JobTests(unittest.TestCase):
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -39,9 +40,6 @@ class JobTests(unittest.TestCase):
         self.request = [{"id": "a", "task": "pass", "selected": True},
                         {"id": "b", "task": "fail", "selected": True},
                         {"id": "c", "task": "fail", "selected": False}]
-
-    def plan(self, requested=None):
-        return resolve(self.repo, "minimal", "example", self.request if requested is None else requested)
 
     def test_exact_plan_and_independent_matrix(self):
         job = self.plan()
@@ -145,3 +143,6 @@ class JobTests(unittest.TestCase):
         self.assertEqual({"ci.yml", "build.yml"}, set(job["configuration"]))
         self.assertEqual("failure", execute_job(root, job, self.repo / "standalone-results")["conclusion"])
         self.assertEqual(job, verify(root, job))
+
+    def plan(self, requested=None):
+        return resolve(self.repo, "minimal", "example", self.request if requested is None else requested)

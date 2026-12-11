@@ -12,21 +12,6 @@ import subprocess
 import tempfile
 
 
-def git(repo, *args, check=True):
-    return subprocess.run(["git", "-C", str(repo), *args],
-                          check=check, capture_output=True, text=True)
-
-
-def remote_sha(repo, branch):
-    lines = git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{branch}").stdout.splitlines()
-    return lines[0].split()[0] if lines else None
-
-
-def require_fresh(repo, sha):
-    if git(repo, "rev-parse", "HEAD").stdout.strip() != sha or remote_sha(repo, "main") != sha:
-        raise ValueError("MAIN changed; reject stale Pages build")
-
-
 def publish(repo, site, sha):
     repo, site = repo.resolve(), site.resolve()
     manifest = json.loads((site / "pages-manifest.json").read_text())
@@ -94,6 +79,21 @@ def publish(repo, site, sha):
             print("Published gh-pages:", git(target, "rev-parse", "HEAD").stdout.strip())
         finally:
             git(repo, "worktree", "remove", "--force", str(target), check=False)
+
+
+def require_fresh(repo, sha):
+    if git(repo, "rev-parse", "HEAD").stdout.strip() != sha or remote_sha(repo, "main") != sha:
+        raise ValueError("MAIN changed; reject stale Pages build")
+
+
+def remote_sha(repo, branch):
+    lines = git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{branch}").stdout.splitlines()
+    return lines[0].split()[0] if lines else None
+
+
+def git(repo, *args, check=True):
+    return subprocess.run(["git", "-C", str(repo), *args],
+                          check=check, capture_output=True, text=True)
 
 
 if __name__ == "__main__":

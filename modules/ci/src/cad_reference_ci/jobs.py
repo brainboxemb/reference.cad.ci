@@ -22,36 +22,15 @@ _SHA = re.compile(r"[0-9a-f]{40}")
 _PATTERN = re.compile(r"test_[a-zA-Z0-9_]+\.py")
 
 
-def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
-                                     allow_nan=False).encode()).hexdigest()
-
-
-def source_sha(repo):
-    value = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"],
-                                    text=True).strip()
-    if not _SHA.fullmatch(value):
-        raise ConfigError("expected exact source revision")
-    return value
-
-
-def clean(repo, project):
-    value = subprocess.check_output(
-        ["git", "-C", str(repo), "status", "--porcelain=v1", "--untracked-files=all",
-         "--", str(project.path), "ci.yml"], text=True)
-    if value:
-        raise ConfigError("project or repository configuration is not clean")
-
-
 def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
-    if scheduler not in {"local", "local-parallel", "github-matrix"}:
-        raise ConfigError("unsupported Job scheduler")
     """Resolve explicit task IDs to owner-local Python test selections.
 
     requested is a sequence of {"id", "task", "selected"} objects, provided by
     the caller. Task names select existing unittest files by their test_<name>.py name;
     no additional task registry or commands in Job data.
     """
+    if scheduler not in {"local", "local-parallel", "github-matrix"}:
+        raise ConfigError("unsupported Job scheduler")
     repo = repo.resolve()
     roots = load_roots(repo)
     if roots.multi:
@@ -122,10 +101,65 @@ def verify(repo, job):
     return actual
 
 
+def execute_job(repo, job, output):
+    """Run all tasks in one runner, retaining separate receipts without fail-fast.
+
+    Resolve/validate once before and once after the batch. Parallel tasks use
+    local subprocesses, not extra GitHub runners. Skipped tasks start no process.
+    """
+    repo = repo.resolve()
+    verify(repo, job)
+    if job["execution"]["scheduler"] not in {"local", "local-parallel"}:
+        raise ConfigError("local execution requires a local Job plan")
+    if output.exists():
+        raise ConfigError("Job output already exists")
+    output.mkdir(parents=True)
+    start = perf_counter()
+    def run(task):
+        return _execute_task(repo, job, task["id"], output / task["id"] / "task-result.json")
+    if job["execution"]["scheduler"] == "local-parallel":
+        with ThreadPoolExecutor(max_workers=min(4, len(job["tasks"]))) as pool:
+            codes = list(pool.map(run, job["tasks"]))
+    else:
+        codes = [run(task) for task in job["tasks"]]
+    verify(repo, job)
+    return {"conclusion": "failure" if any(codes) else "success",
+            "elapsed_seconds": perf_counter() - start}
+
+
+def execute_task(repo, job, task_id, output):
+    repo = repo.resolve()
+    verify(repo, job)
+    code = _execute_task(repo, job, task_id, output)
+    verify(repo, job)
+    return code
+
+
 def matrix(job):
     # Include explicitly skipped tasks so GitHub records their skipped step.
     return {"include": [{"task_id": row["id"], "selected": row["selected"]}
                         for row in job["tasks"]]}
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                     allow_nan=False).encode()).hexdigest()
+
+
+def source_sha(repo):
+    value = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"],
+                                    text=True).strip()
+    if not _SHA.fullmatch(value):
+        raise ConfigError("expected exact source revision")
+    return value
+
+
+def clean(repo, project):
+    value = subprocess.check_output(
+        ["git", "-C", str(repo), "status", "--porcelain=v1", "--untracked-files=all",
+         "--", str(project.path), "ci.yml"], text=True)
+    if value:
+        raise ConfigError("project or repository configuration is not clean")
 
 
 def write_new(path, value):
@@ -135,12 +169,32 @@ def write_new(path, value):
         stream.write("\n")
 
 
-def execute_task(repo, job, task_id, output):
-    repo = repo.resolve()
-    verify(repo, job)
-    code = _execute_task(repo, job, task_id, output)
-    verify(repo, job)
-    return code
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repository", type=Path, default=Path("."))
+    sub = parser.add_subparsers(dest="command", required=True)
+    plan = sub.add_parser("plan")
+    plan.add_argument("--project", required=True)
+    plan.add_argument("--id", required=True)
+    plan.add_argument("--request", type=Path, required=True)
+    plan.add_argument("--output", type=Path, required=True)
+    plan.add_argument("--github-output", type=Path)
+    run = sub.add_parser("run")
+    run.add_argument("--job", type=Path, required=True)
+    run.add_argument("--task", required=True)
+    run.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if args.command == "plan":
+        job = resolve(args.repository, args.project, args.id,
+                      json.loads(args.request.read_text(encoding="utf-8")),
+                      scheduler="github-matrix" if args.github_output else "local")
+        write_new(args.output, job)
+        if args.github_output:
+            with args.github_output.open("a", encoding="utf-8") as stream:
+                stream.write("matrix=" + json.dumps(matrix(job), separators=(",", ":")) + "\n")
+        return 0
+    return execute_task(args.repository, json.loads(args.job.read_text(encoding="utf-8")),
+                        args.task, args.output)
 
 
 def _execute_task(repo, job, task_id, output):
@@ -175,60 +229,6 @@ def _execute_task(repo, job, task_id, output):
                            "status": status, "exit_code": code,
                            "elapsed_seconds": perf_counter() - start})
     return code
-
-
-def execute_job(repo, job, output):
-    """Run all tasks in one runner, retaining separate receipts without fail-fast.
-
-    Resolve/validate once before and once after the batch. Parallel tasks use
-    local subprocesses, not extra GitHub runners. Skipped tasks start no process.
-    """
-    repo = repo.resolve()
-    verify(repo, job)
-    if job["execution"]["scheduler"] not in {"local", "local-parallel"}:
-        raise ConfigError("local execution requires a local Job plan")
-    if output.exists():
-        raise ConfigError("Job output already exists")
-    output.mkdir(parents=True)
-    start = perf_counter()
-    def run(task):
-        return _execute_task(repo, job, task["id"], output / task["id"] / "task-result.json")
-    if job["execution"]["scheduler"] == "local-parallel":
-        with ThreadPoolExecutor(max_workers=min(4, len(job["tasks"]))) as pool:
-            codes = list(pool.map(run, job["tasks"]))
-    else:
-        codes = [run(task) for task in job["tasks"]]
-    verify(repo, job)
-    return {"conclusion": "failure" if any(codes) else "success",
-            "elapsed_seconds": perf_counter() - start}
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repository", type=Path, default=Path("."))
-    sub = parser.add_subparsers(dest="command", required=True)
-    plan = sub.add_parser("plan")
-    plan.add_argument("--project", required=True)
-    plan.add_argument("--id", required=True)
-    plan.add_argument("--request", type=Path, required=True)
-    plan.add_argument("--output", type=Path, required=True)
-    plan.add_argument("--github-output", type=Path)
-    run = sub.add_parser("run")
-    run.add_argument("--job", type=Path, required=True)
-    run.add_argument("--task", required=True)
-    run.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-    if args.command == "plan":
-        job = resolve(args.repository, args.project, args.id,
-                      json.loads(args.request.read_text(encoding="utf-8")),
-                      scheduler="github-matrix" if args.github_output else "local")
-        write_new(args.output, job)
-        if args.github_output:
-            with args.github_output.open("a", encoding="utf-8") as stream:
-                stream.write("matrix=" + json.dumps(matrix(job), separators=(",", ":")) + "\n")
-        return 0
-    return execute_task(args.repository, json.loads(args.job.read_text(encoding="utf-8")),
-                        args.task, args.output)
 
 
 if __name__ == "__main__":

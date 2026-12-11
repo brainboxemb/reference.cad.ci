@@ -14,6 +14,7 @@ from cad_reference_ci.roots import ConfigError
 
 
 class ProjectChecks(unittest.TestCase):
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -40,9 +41,6 @@ class ProjectChecks(unittest.TestCase):
         self.git("config", "user.email", "fixture@example.invalid")
         self.git("add", ".")
         self.git("commit", "-qm", "Fixture")
-
-    def git(self, *args):
-        return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True)
 
     def test_discovered_local_host_checks_and_uncovered_root(self):
         self.assertEqual(
@@ -158,3 +156,6 @@ class ProjectChecks(unittest.TestCase):
         self.assertEqual("passed", record["status"])
         self.assertEqual(self.git("rev-parse", "HEAD").strip(), record["source_sha"])
         self.assertFalse((root / "build/test/default").exists())
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True)

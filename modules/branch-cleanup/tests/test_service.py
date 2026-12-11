@@ -11,35 +11,6 @@ CONFIG = CleanupConfig(
 )
 
 
-class FakeClient:
-    def __init__(self):
-        self.deleted = []
-        self._branches = [
-            "main",
-            "dev",
-            "issue/1-done",
-            "fix/2-open",
-            "release/v1.2.3",
-            "other",
-        ]
-
-    def branches(self):
-        return list(self._branches)
-
-    def open_pr_exists(self, branch):
-        return branch == "fix/2-open"
-
-    def merged_pr_to(self, branch, base):
-        return (
-            branch in {"issue/1-done", "fix/2-open"} and base == "dev"
-        ) or (
-            branch == "release/v1.2.3" and base == "main"
-        )
-
-    def delete_branch(self, branch):
-        self.deleted.append(branch)
-
-
 class ServiceTests(unittest.TestCase):
     def test_post_merge_deletes_only_safe_temporary_branch(self):
         client = FakeClient()
@@ -80,6 +51,35 @@ class ServiceTests(unittest.TestCase):
         deleted = sweep(client, config=CONFIG)
         self.assertEqual(deleted, ("issue/1-done", "release/v1.2.3"))
         self.assertEqual(client.deleted, ["issue/1-done", "release/v1.2.3"])
+
+
+class FakeClient:
+    def __init__(self):
+        self.deleted = []
+        self._branches = [
+            "main",
+            "dev",
+            "issue/1-done",
+            "fix/2-open",
+            "release/v1.2.3",
+            "other",
+        ]
+
+    def branches(self):
+        return list(self._branches)
+
+    def open_pr_exists(self, branch):
+        return branch == "fix/2-open"
+
+    def merged_pr_to(self, branch, base):
+        return (
+            branch in {"issue/1-done", "fix/2-open"} and base == "dev"
+        ) or (
+            branch == "release/v1.2.3" and base == "main"
+        )
+
+    def delete_branch(self, branch):
+        self.deleted.append(branch)
 
 
 if __name__ == "__main__":

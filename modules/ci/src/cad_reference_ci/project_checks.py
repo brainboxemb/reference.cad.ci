@@ -12,35 +12,86 @@ from .roots import ConfigError, _SCOPE, contained, load_roots, mapping, relative
 from . import runner
 
 
-def _host_check(repo, project):
-    if project.profile is None:
-        return None, "LEGACY_OWNER", None
-    root = contained(repo, project.path)
-    config = mapping(root / "ci.yml")
-    build = mapping(root / "build.yml")
-    # Only the settings consumed by this host-check planner are recorded.
-    effective = {"profile": project.profile, "test_requested": "test" in build["tasks"],
-                 "source": config["roots"].get("source"), "tests": config["roots"].get("tests")}
-    if not effective["test_requested"]:
-        return None, "HOST_TEST_TASK_NOT_SELECTED", effective
-    if "tests" not in config["roots"]:
-        return None, "HOST_TESTS_NOT_CONFIGURED", effective
-    tests = contained(repo, project.path / relative(config["roots"]["tests"]))
-    source = (contained(repo, project.path / relative(config["roots"]["source"]))
-              if "source" in config["roots"] else root)
-    if not tests.is_dir() or not source.is_dir() or not any(tests.rglob("test*.py")):
-        raise ConfigError(f"configured host tests or source missing: {project.id}")
-    return (root, source, tests), "HOST_TESTS_SELECTED", effective
+def run_selected(repo: Path, scope: str, evidence_path: Path, changed=None):
+    """Run the selected host tests on one checkout and retain the plan."""
+    repo = repo.resolve()
+    if scope not in _SCOPE:
+        raise ConfigError("unknown output scope")
+    sha = _source_sha(repo)
+    roots = load_roots(repo)
+    plan, evidence, owners = _resolve_plan(repo, roots, changed)
+    _require_source(repo, sha)
+    for project, _ in owners:
+        _require_clean_product(repo, project)
+    write_plan(evidence_path, evidence, sha)
+    failed = []
+    for project, owner in owners:
+        _, error = _run_host(repo, roots, scope, project, owner, sha)
+        if error is not None:
+            print(f"Project {project.id} failed: {error}", file=sys.stderr, flush=True)
+            failed.append(project.id)
+    return {"selected": [row["project"] for row in plan["include"]], "failed": failed}
 
 
-def _host_tests(repo, project):
-    return _host_check(repo, project)[0]
+def run(repo: Path, scope: str, project_id: str) -> Path:
+    """Run one project; retain the existing failure-raising interface."""
+    repo = repo.resolve()
+    roots = load_roots(repo)
+    project = next((p for p in roots.projects if p.id == project_id), None)
+    if project is None:
+        raise ConfigError(f"unknown project: {project_id}")
+    owner = _host_tests(repo, project)
+    if owner is None:
+        raise ConfigError(f"no configured host tests: {project_id}")
+    output, error = _run_host(repo, roots, scope, project, owner, _source_sha(repo))
+    if error is not None:
+        raise error
+    return output
 
 
 def resolve_plan(repo: Path, changed=None):
     """Return the host-test plan and its selection evidence."""
     result, evidence, _ = _resolve_plan(repo, load_roots(repo), changed)
     return result, evidence
+
+
+def plan(repo: Path, changed=None) -> dict:
+    return resolve_plan(repo, changed)[0]
+
+
+def write_plan(path, evidence, sha):
+    """Retain the existing host-plan schema for both entrypoints."""
+    record = dict(evidence, source_sha=sha, source_identity_basis="producer-checkout")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(record, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repository", type=Path, default=Path("."))
+    commands = parser.add_subparsers(dest="command", required=True)
+    discover = commands.add_parser("plan")
+    discover.add_argument("--changed", nargs="*", default=None)
+    discover.add_argument("--github-output", type=Path)
+    discover.add_argument("--evidence", type=Path)
+    execute = commands.add_parser("run")
+    execute.add_argument("--scope", required=True, choices=["main", "test", "dev", "exp"])
+    execute.add_argument("--project", required=True)
+    args = parser.parse_args()
+    if args.command == "plan":
+        result, evidence = resolve_plan(args.repository, args.changed)
+        if args.evidence:
+            write_plan(args.evidence, evidence, _source_sha(args.repository))
+        print(json.dumps(result, indent=2))
+        if args.github_output:
+            matrix = {"include": result["include"]}
+            with args.github_output.open("a", encoding="utf-8") as stream:
+                stream.write("matrix=" + json.dumps(matrix, separators=(",", ":")) + "\n")
+                stream.write("count=" + str(len(matrix["include"])) + "\n")
+    else:
+        print(run(args.repository, args.scope, args.project))
 
 
 def _resolve_plan(repo, roots, changed):
@@ -84,8 +135,29 @@ def _resolve_plan(repo, roots, changed):
     return result, evidence, owners
 
 
-def plan(repo: Path, changed=None) -> dict:
-    return resolve_plan(repo, changed)[0]
+def _host_check(repo, project):
+    if project.profile is None:
+        return None, "LEGACY_OWNER", None
+    root = contained(repo, project.path)
+    config = mapping(root / "ci.yml")
+    build = mapping(root / "build.yml")
+    # Only the settings consumed by this host-check planner are recorded.
+    effective = {"profile": project.profile, "test_requested": "test" in build["tasks"],
+                 "source": config["roots"].get("source"), "tests": config["roots"].get("tests")}
+    if not effective["test_requested"]:
+        return None, "HOST_TEST_TASK_NOT_SELECTED", effective
+    if "tests" not in config["roots"]:
+        return None, "HOST_TESTS_NOT_CONFIGURED", effective
+    tests = contained(repo, project.path / relative(config["roots"]["tests"]))
+    source = (contained(repo, project.path / relative(config["roots"]["source"]))
+              if "source" in config["roots"] else root)
+    if not tests.is_dir() or not source.is_dir() or not any(tests.rglob("test*.py")):
+        raise ConfigError(f"configured host tests or source missing: {project.id}")
+    return (root, source, tests), "HOST_TESTS_SELECTED", effective
+
+
+def _host_tests(repo, project):
+    return _host_check(repo, project)[0]
 
 
 def _require_clean_product(repo: Path, project) -> None:
@@ -95,43 +167,6 @@ def _require_clean_product(repo: Path, project) -> None:
     )
     if dirty:
         raise ConfigError(f"product root has uncommitted changes: {project.id}")
-
-
-def run_selected(repo: Path, scope: str, evidence_path: Path, changed=None):
-    """Run the selected host tests on one checkout and retain the plan."""
-    repo = repo.resolve()
-    if scope not in _SCOPE:
-        raise ConfigError("unknown output scope")
-    sha = _source_sha(repo)
-    roots = load_roots(repo)
-    plan, evidence, owners = _resolve_plan(repo, roots, changed)
-    _require_source(repo, sha)
-    for project, _ in owners:
-        _require_clean_product(repo, project)
-    write_plan(evidence_path, evidence, sha)
-    failed = []
-    for project, owner in owners:
-        _, error = _run_host(repo, roots, scope, project, owner, sha)
-        if error is not None:
-            print(f"Project {project.id} failed: {error}", file=sys.stderr, flush=True)
-            failed.append(project.id)
-    return {"selected": [row["project"] for row in plan["include"]], "failed": failed}
-
-
-def run(repo: Path, scope: str, project_id: str) -> Path:
-    """Run one project; retain the existing failure-raising interface."""
-    repo = repo.resolve()
-    roots = load_roots(repo)
-    project = next((p for p in roots.projects if p.id == project_id), None)
-    if project is None:
-        raise ConfigError(f"unknown project: {project_id}")
-    owner = _host_tests(repo, project)
-    if owner is None:
-        raise ConfigError(f"no configured host tests: {project_id}")
-    output, error = _run_host(repo, roots, scope, project, owner, _source_sha(repo))
-    if error is not None:
-        raise error
-    return output
 
 
 def _source_sha(repo):
@@ -173,41 +208,6 @@ def _run_host(repo, roots, scope, project, owner, sha):
             "elapsed_seconds": perf_counter() - started,
         }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return output, error
-
-
-def write_plan(path, evidence, sha):
-    """Retain the existing host-plan schema for both entrypoints."""
-    record = dict(evidence, source_sha=sha, source_identity_basis="producer-checkout")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x", encoding="utf-8") as stream:
-        json.dump(record, stream, indent=2, sort_keys=True)
-        stream.write("\n")
-
-
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--repository", type=Path, default=Path("."))
-    commands = parser.add_subparsers(dest="command", required=True)
-    discover = commands.add_parser("plan")
-    discover.add_argument("--changed", nargs="*", default=None)
-    discover.add_argument("--github-output", type=Path)
-    discover.add_argument("--evidence", type=Path)
-    execute = commands.add_parser("run")
-    execute.add_argument("--scope", required=True, choices=["main", "test", "dev", "exp"])
-    execute.add_argument("--project", required=True)
-    args = parser.parse_args()
-    if args.command == "plan":
-        result, evidence = resolve_plan(args.repository, args.changed)
-        if args.evidence:
-            write_plan(args.evidence, evidence, _source_sha(args.repository))
-        print(json.dumps(result, indent=2))
-        if args.github_output:
-            matrix = {"include": result["include"]}
-            with args.github_output.open("a", encoding="utf-8") as stream:
-                stream.write("matrix=" + json.dumps(matrix, separators=(",", ":")) + "\n")
-                stream.write("count=" + str(len(matrix["include"])) + "\n")
-    else:
-        print(run(args.repository, args.scope, args.project))
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ from cad_reference_ci.runner import execute, selected_dependencies
 
 
 class ModuleChecks(unittest.TestCase):
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -24,15 +25,6 @@ class ModuleChecks(unittest.TestCase):
         (self.repo / "ci.yml").write_text("schema: 1\nroots:\n  modules: shared\n  output: build\n")
         for name in ("b", "a"):
             self.module(name)
-
-    def module(self, name, item_id=None):
-        root = self.repo / "shared" / name
-        root.mkdir(parents=True)
-        (root / "src").mkdir()
-        (root / "tests").mkdir()
-        (root / "ci.yml").write_text(f"schema: 1\nid: {item_id or name}\nkind: python\n")
-        (root / "pyproject.toml").write_text('[project]\ndependencies = ["PyYAML==6.0.2"]\n')
-        return root
 
     def test_discovery_is_ordered_and_new_modules_need_no_workflow_edit(self):
         self.assertEqual({"include": [{"module": "a"}, {"module": "b"}]}, plan(self.repo))
@@ -89,3 +81,12 @@ class ModuleChecks(unittest.TestCase):
         )
         self.assertEqual({"include": [{"module": "a"}, {"module": "b"}]},
                          json.loads(result))
+
+    def module(self, name, item_id=None):
+        root = self.repo / "shared" / name
+        root.mkdir(parents=True)
+        (root / "src").mkdir()
+        (root / "tests").mkdir()
+        (root / "ci.yml").write_text(f"schema: 1\nid: {item_id or name}\nkind: python\n")
+        (root / "pyproject.toml").write_text('[project]\ndependencies = ["PyYAML==6.0.2"]\n')
+        return root

@@ -11,6 +11,7 @@ from cad_reference_release.snapshot import SnapshotError, assemble
 
 
 class InstallTests(unittest.TestCase):
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -31,21 +32,6 @@ class InstallTests(unittest.TestCase):
         self.git("commit", "-qm", "Initial")
         (self.consumer / "local.md").write_text("Consumer owned\n", encoding="utf-8")
         self.first = self.archive("1.0.0")
-
-    def git(self, *args):
-        return subprocess.check_output(["git", "-C", str(self.source), *args], text=True)
-
-    def archive(self, version):
-        sha = self.git("rev-parse", "HEAD").strip()
-        output = self.root / f"{version}.zip"
-        assemble(self.source, sha, version, self.paths + ["local.md"], output)
-        return output
-
-    def next_archive(self):
-        (self.source / self.paths[0]).write_text("value = 2\n", encoding="utf-8")
-        self.git("add", ".")
-        self.git("commit", "-qm", "Update")
-        return self.archive("1.0.1")
 
     def test_preview_copy_and_idempotence(self):
         expected = (*self.paths, STATE)
@@ -110,3 +96,18 @@ class InstallTests(unittest.TestCase):
         (self.consumer / self.paths[1]).unlink()
         with self.assertRaisesRegex(SnapshotError, "missing"):
             install(self.first, self.consumer, "1.0.0", self.paths)
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.source), *args], text=True)
+
+    def archive(self, version):
+        sha = self.git("rev-parse", "HEAD").strip()
+        output = self.root / f"{version}.zip"
+        assemble(self.source, sha, version, self.paths + ["local.md"], output)
+        return output
+
+    def next_archive(self):
+        (self.source / self.paths[0]).write_text("value = 2\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Update")
+        return self.archive("1.0.1")

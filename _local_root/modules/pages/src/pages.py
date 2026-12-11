@@ -21,22 +21,54 @@ SPECIAL = {"README.md": "docs/overview/", "AGENTS.md": "docs/agent-guidance/",
            "docs/README.md": "docs/", "docs/dhf/README.md": "docs/engineering/"}
 
 
-def route(path):
-    if path in SPECIAL:
-        return SPECIAL[path]
-    if path.startswith("docs/dhf/"):
-        relative = path.removeprefix("docs/dhf/")
-    elif path.startswith("docs/"):
-        relative = path.removeprefix("docs/")
-    elif re.fullmatch(r"modules/[^/]+/(README\.md|docs/.+\.md)", path):
-        relative = path.replace("/docs/", "/")
-    else:
-        return None
-    if not relative.endswith(".md"):
-        return None
-    if relative.endswith("/README.md"):
-        return "docs/" + relative.removesuffix("README.md")
-    return "docs/" + relative.removesuffix(".md") + "/"
+class Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+    def handle_starttag(self, tag, attrs):
+        if tag in {"a", "link", "script", "img"}:
+            values = dict(attrs)
+            self.links.extend(values[k] for k in ("href", "src") if values.get(k))
+
+
+def build(root, output, base, mode):
+    root, output = root.resolve(), output.resolve()
+    sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+    if output.exists():
+        raise ValueError("output must not exist")
+    with tempfile.TemporaryDirectory(prefix="reference-pages-") as tmp:
+        site = Path(tmp) / "site"
+        shutil.copytree(root / "site", site)
+        routes = project(root, site, sha, base)
+        (site / "layouts/partials/cad/scope-status.html").write_text(
+            '<div class="cad-section" data-cad-scope="main"><strong>Reference documentation</strong>'
+            f' — source <code>{sha[:12]}</code>. '
+            + ("PR preview; not deployed." if mode == "preview" else "MAIN documentation; not a product release.")
+            + '</div>\n', encoding="utf-8")
+        (site / "data/home.yml").write_text(
+            "schema: 1\nblocks:\n"
+            "  - type: hero\n    eyebrow: CAD engineering infrastructure\n    title: CAD CI Reference\n"
+            "    lead: Shared CI, documentation, logging and versioned snapshots for CAD projects.\n"
+            "    actions:\n      - label: Documentation\n        route: docs/\n        primary: true\n"
+            "      - label: System architecture\n        route: docs/architecture/\n"
+            "      - label: Current plan\n        route: docs/notes/plan/\n"
+            "  - type: links\n    title: Start here\n    description: Read the maintained engineering sources.\n"
+            "    items:\n      - label: CI architecture\n        description: PR Checks, CI Build and test planning.\n        route: docs/architecture/ci/\n"
+            "      - label: Output architecture\n        description: BUILD, DOC, PAGES and LOG.\n        route: docs/architecture/outputs/\n"
+            "      - label: Distribution\n        description: Independent tests and versioned snapshots.\n        route: docs/architecture/distribution/\n",
+            encoding="utf-8")
+        subprocess.run(["hugo", "--source", str(site), "--destination", str(output),
+                        "--baseURL", base, "--minify"], check=True)
+    verify(output, routes, base)
+    (output / ".nojekyll").write_text("", encoding="utf-8")
+    files = [{"path": p.relative_to(output).as_posix(), "size": p.stat().st_size,
+              "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+             for p in sorted(output.rglob("*")) if p.is_file()]
+    manifest = {"schema": 1, "kind": "reference-pages", "repository": REPO, "scope": "main",
+                "source_sha": sha, "mode": mode, "base_url": base, "documents": routes,
+                "files": files}
+    (output / "pages-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    print(f"Rendered and verified {len(routes)} source documents at {sha}")
 
 
 def project(root, site, sha, base):
@@ -102,16 +134,6 @@ def project(root, site, sha, base):
     return routes
 
 
-class Links(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.links = []
-    def handle_starttag(self, tag, attrs):
-        if tag in {"a", "link", "script", "img"}:
-            values = dict(attrs)
-            self.links.extend(values[k] for k in ("href", "src") if values.get(k))
-
-
 def verify(site, routes, base):
     prefix = urlsplit(base).path.rstrip("/") + "/"
     for r in {"", "docs/", "examples/", "verification/", *routes.values()}:
@@ -138,44 +160,22 @@ def verify(site, routes, base):
         raise ValueError("missing local website links: " + ", ".join(sorted(errors)[:25]))
 
 
-def build(root, output, base, mode):
-    root, output = root.resolve(), output.resolve()
-    sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
-    if output.exists():
-        raise ValueError("output must not exist")
-    with tempfile.TemporaryDirectory(prefix="reference-pages-") as tmp:
-        site = Path(tmp) / "site"
-        shutil.copytree(root / "site", site)
-        routes = project(root, site, sha, base)
-        (site / "layouts/partials/cad/scope-status.html").write_text(
-            '<div class="cad-section" data-cad-scope="main"><strong>Reference documentation</strong>'
-            f' — source <code>{sha[:12]}</code>. '
-            + ("PR preview; not deployed." if mode == "preview" else "MAIN documentation; not a product release.")
-            + '</div>\n', encoding="utf-8")
-        (site / "data/home.yml").write_text(
-            "schema: 1\nblocks:\n"
-            "  - type: hero\n    eyebrow: CAD engineering infrastructure\n    title: CAD CI Reference\n"
-            "    lead: Shared CI, documentation, logging and versioned snapshots for CAD projects.\n"
-            "    actions:\n      - label: Documentation\n        route: docs/\n        primary: true\n"
-            "      - label: System architecture\n        route: docs/architecture/\n"
-            "      - label: Current plan\n        route: docs/notes/plan/\n"
-            "  - type: links\n    title: Start here\n    description: Read the maintained engineering sources.\n"
-            "    items:\n      - label: CI architecture\n        description: PR Checks, CI Build and test planning.\n        route: docs/architecture/ci/\n"
-            "      - label: Output architecture\n        description: BUILD, DOC, PAGES and LOG.\n        route: docs/architecture/outputs/\n"
-            "      - label: Distribution\n        description: Independent tests and versioned snapshots.\n        route: docs/architecture/distribution/\n",
-            encoding="utf-8")
-        subprocess.run(["hugo", "--source", str(site), "--destination", str(output),
-                        "--baseURL", base, "--minify"], check=True)
-    verify(output, routes, base)
-    (output / ".nojekyll").write_text("", encoding="utf-8")
-    files = [{"path": p.relative_to(output).as_posix(), "size": p.stat().st_size,
-              "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
-             for p in sorted(output.rglob("*")) if p.is_file()]
-    manifest = {"schema": 1, "kind": "reference-pages", "repository": REPO, "scope": "main",
-                "source_sha": sha, "mode": mode, "base_url": base, "documents": routes,
-                "files": files}
-    (output / "pages-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
-    print(f"Rendered and verified {len(routes)} source documents at {sha}")
+def route(path):
+    if path in SPECIAL:
+        return SPECIAL[path]
+    if path.startswith("docs/dhf/"):
+        relative = path.removeprefix("docs/dhf/")
+    elif path.startswith("docs/"):
+        relative = path.removeprefix("docs/")
+    elif re.fullmatch(r"modules/[^/]+/(README\.md|docs/.+\.md)", path):
+        relative = path.replace("/docs/", "/")
+    else:
+        return None
+    if not relative.endswith(".md"):
+        return None
+    if relative.endswith("/README.md"):
+        return "docs/" + relative.removesuffix("README.md")
+    return "docs/" + relative.removesuffix(".md") + "/"
 
 
 def main():

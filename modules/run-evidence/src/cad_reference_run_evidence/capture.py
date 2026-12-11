@@ -21,18 +21,15 @@ _MAX_CONFIG = 1024 * 1024
 _MAX_EVENT = 16 * 1024 * 1024
 
 
-def _integer(env, key):
-    value = env.get(key)
-    if not isinstance(value, str) or not re.fullmatch(r"[1-9][0-9]*", value):
-        raise EvidenceError(f"missing or invalid {key}")
-    return positive(int(value))
-
-
-def _required_sha(value, label):
-    result = _sha(value)
-    if result is None:
-        raise EvidenceError(f"invalid {label} identity")
-    return result
+def capture(repo, env, event, paths):
+    repo = repo.resolve()
+    head = _git(repo, "rev-parse", "HEAD").decode().strip()
+    tree = _git(repo, "rev-parse", "HEAD^{tree}").decode().strip()
+    receipt = event_identity(env, event, head=head, tree=tree)
+    receipt["requested_configuration"] = configuration_identity(repo, paths, source_sha=head)
+    receipt["effective_configuration"] = None
+    receipt["effective_configuration_reason"] = "RESOLUTION_OWNED_BY_CI"
+    return receipt
 
 
 def event_identity(env, event, *, head, tree):
@@ -85,14 +82,6 @@ def event_identity(env, event, *, head, tree):
     }
 
 
-def _git(repo, *args):
-    try:
-        return subprocess.run(["git", "-C", str(repo), *args], check=True,
-                              capture_output=True).stdout
-    except (OSError, subprocess.SubprocessError):
-        raise EvidenceError("unable to read exact Git source") from None
-
-
 def configuration_identity(repo: Path, paths, *, source_sha):
     """Hash explicitly requested tracked regular configuration files."""
     source_sha = _required_sha(source_sha, "configuration source")
@@ -127,17 +116,6 @@ def configuration_identity(repo: Path, paths, *, source_sha):
     return sorted(rows, key=lambda row: row["path"])
 
 
-def capture(repo, env, event, paths):
-    repo = repo.resolve()
-    head = _git(repo, "rev-parse", "HEAD").decode().strip()
-    tree = _git(repo, "rev-parse", "HEAD^{tree}").decode().strip()
-    receipt = event_identity(env, event, head=head, tree=tree)
-    receipt["requested_configuration"] = configuration_identity(repo, paths, source_sha=head)
-    receipt["effective_configuration"] = None
-    receipt["effective_configuration_reason"] = "RESOLUTION_OWNED_BY_CI"
-    return receipt
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository-root", type=Path, default=Path("."))
@@ -154,6 +132,28 @@ def main():
         json.dump(receipt, stream, indent=2, sort_keys=True)
         stream.write("\n")
     print(args.output)
+
+
+def _integer(env, key):
+    value = env.get(key)
+    if not isinstance(value, str) or not re.fullmatch(r"[1-9][0-9]*", value):
+        raise EvidenceError(f"missing or invalid {key}")
+    return positive(int(value))
+
+
+def _required_sha(value, label):
+    result = _sha(value)
+    if result is None:
+        raise EvidenceError(f"invalid {label} identity")
+    return result
+
+
+def _git(repo, *args):
+    try:
+        return subprocess.run(["git", "-C", str(repo), *args], check=True,
+                              capture_output=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        raise EvidenceError("unable to read exact Git source") from None
 
 
 if __name__ == "__main__":

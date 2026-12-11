@@ -9,48 +9,12 @@ import re
 import yaml
 
 
-class ConfigError(ValueError):
-    """Invalid or ambiguous repository configuration."""
-
-
 _ID = re.compile(r"[a-z][a-z0-9_-]*")
 _SCOPE = {"main", "test", "dev", "exp"}
 
 
-def mapping(path: Path) -> dict:
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
-        raise ConfigError(f"cannot load {path}: {exc}") from exc
-    if not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1:
-        raise ConfigError(f"invalid schema: {path}")
-    return data
-
-
-def relative(value: str) -> PurePosixPath:
-    if not isinstance(value, str) or not value or "\\" in value or ":" in value:
-        raise ConfigError("expected repository-relative POSIX path")
-    path = PurePosixPath(value)
-    if path.is_absolute() or value != path.as_posix() or ".." in path.parts or not path.parts:
-        raise ConfigError(f"invalid relative path: {value}")
-    return path
-
-
-def contained(repo: Path, path: PurePosixPath) -> Path:
-    root = repo.resolve()
-    target = root.joinpath(*path.parts)
-    if any((root.joinpath(*path.parts[:i])).is_symlink()
-           for i in range(1, len(path.parts) + 1)):
-        raise ConfigError(f"symlink root not permitted: {path}")
-    if not target.resolve().is_relative_to(root):
-        raise ConfigError(f"path escapes repository: {path}")
-    return target
-
-
-def overlaps(a: PurePosixPath, b: PurePosixPath) -> bool:
-    # Reject collisions on case-insensitive consumer platforms as well.
-    x, y = PurePosixPath(str(a).casefold()), PurePosixPath(str(b).casefold())
-    return x.is_relative_to(y) or y.is_relative_to(x)
+class ConfigError(ValueError):
+    """Invalid or ambiguous repository configuration."""
 
 
 @dataclass(frozen=True)
@@ -131,6 +95,42 @@ def load_roots(repo: Path) -> RepositoryRoots:
         profile = _validate_project(repo, path, name, local)
         projects.append(ProjectRoot(name, path, profile))
     return RepositoryRoots(tuple(sorted(projects, key=lambda p: p.id)), modules, output, True)
+
+
+def mapping(path: Path) -> dict:
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ConfigError(f"cannot load {path}: {exc}") from exc
+    if not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1:
+        raise ConfigError(f"invalid schema: {path}")
+    return data
+
+
+def relative(value: str) -> PurePosixPath:
+    if not isinstance(value, str) or not value or "\\" in value or ":" in value:
+        raise ConfigError("expected repository-relative POSIX path")
+    path = PurePosixPath(value)
+    if path.is_absolute() or value != path.as_posix() or ".." in path.parts or not path.parts:
+        raise ConfigError(f"invalid relative path: {value}")
+    return path
+
+
+def contained(repo: Path, path: PurePosixPath) -> Path:
+    root = repo.resolve()
+    target = root.joinpath(*path.parts)
+    if any((root.joinpath(*path.parts[:i])).is_symlink()
+           for i in range(1, len(path.parts) + 1)):
+        raise ConfigError(f"symlink root not permitted: {path}")
+    if not target.resolve().is_relative_to(root):
+        raise ConfigError(f"path escapes repository: {path}")
+    return target
+
+
+def overlaps(a: PurePosixPath, b: PurePosixPath) -> bool:
+    # Reject collisions on case-insensitive consumer platforms as well.
+    x, y = PurePosixPath(str(a).casefold()), PurePosixPath(str(b).casefold())
+    return x.is_relative_to(y) or y.is_relative_to(x)
 
 
 def _validate_project(repo, path, name, config):

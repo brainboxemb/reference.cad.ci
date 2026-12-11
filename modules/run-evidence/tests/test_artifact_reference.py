@@ -12,19 +12,6 @@ from test_record import REPO, SHA, attempt
 DIGEST = "sha256:" + "c" * 64
 
 
-def artifact(run, **changes):
-    name = (f"scenario-suite-{run['id']}-a{run['run_attempt']}"
-            if run["path"].endswith("scenario.yml")
-            else f"acceptance-timing-{run['id']}-{run['run_attempt']}")
-    return {"id": 789, "name": name, "digest": DIGEST, "size_in_bytes": 100,
-            "expired": False, "created_at": "2026-12-10T13:51:50Z",
-            "expires_at": "2027-03-10T13:51:50Z",
-            "workflow_run": {"id": run["id"], "repository_id": 42,
-                             "head_repository_id": 42, "head_sha": SHA,
-                             "head_branch": run["head_branch"]},
-            **changes}
-
-
 class ArtifactReferenceTests(unittest.TestCase):
     def test_exact_attempt_names_and_expiration(self):
         for run in (attempt(), attempt(path=".github/workflows/scenario.yml", run_attempt=2)):
@@ -102,3 +89,16 @@ class ArtifactReferenceTests(unittest.TestCase):
         self.assertNotIn("diagnostic_artifact", metadata["manifest.json"])
         self.assertIsNone(diagnostics)
         client.artifacts.assert_not_called()
+
+
+def artifact(run, **changes):
+    name = (f"scenario-suite-{run['id']}-a{run['run_attempt']}"
+            if run["path"].endswith("scenario.yml")
+            else f"acceptance-timing-{run['id']}-{run['run_attempt']}")
+    return {"id": 789, "name": name, "digest": DIGEST, "size_in_bytes": 100,
+            "expired": False, "created_at": "2026-12-10T13:51:50Z",
+            "expires_at": "2027-03-10T13:51:50Z",
+            "workflow_run": {"id": run["id"], "repository_id": 42,
+                             "head_repository_id": 42, "head_sha": SHA,
+                             "head_branch": run["head_branch"]},
+            **changes}

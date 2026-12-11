@@ -19,12 +19,8 @@ _MAX_JSON = 16 * 1024 * 1024
 _MAX_LOG = 64 * 1024 * 1024
 
 
-class _NoRedirect(request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
 class GitHub:
+
     def __init__(self, repository, token):
         self.repository = repository_name(repository)
         if not token:
@@ -32,31 +28,6 @@ class GitHub:
         self.base = f"https://api.github.com/repos/{self.repository}"
         self.token = token
         self.opener = request.build_opener(_NoRedirect())
-
-    def _request(self, path):
-        return request.Request(self.base + "/" + path, headers={
-            "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {self.token}",
-            "X-GitHub-Api-Version": "2022-11-28",
-        })
-
-    @staticmethod
-    def _bounded(response, limit):
-        data = response.read(limit + 1)
-        if len(data) > limit:
-            raise EvidenceError("response exceeds configured size bound")
-        return data
-
-    def json(self, path):
-        try:
-            with self.opener.open(self._request(path), timeout=30) as response:
-                return json.loads(self._bounded(response, _MAX_JSON))
-        except error.HTTPError as exc:
-            code = exc.code
-            exc.close()
-            raise EvidenceError(f"GitHub API HTTP {code}") from None
-        except (OSError, ValueError):
-            raise EvidenceError("GitHub JSON response unavailable or invalid") from None
 
     def attempt(self, run_id, attempt):
         return self.json(f"actions/runs/{positive(run_id)}/attempts/{positive(attempt)}")
@@ -143,3 +114,33 @@ class GitHub:
                     "reason": "PILOT_OBSERVATION_ONLY"}
         except (OSError, ValueError):
             return {"observed": False, "retained": False, "reason": "LOG_DOWNLOAD_UNAVAILABLE"}
+
+    def json(self, path):
+        try:
+            with self.opener.open(self._request(path), timeout=30) as response:
+                return json.loads(self._bounded(response, _MAX_JSON))
+        except error.HTTPError as exc:
+            code = exc.code
+            exc.close()
+            raise EvidenceError(f"GitHub API HTTP {code}") from None
+        except (OSError, ValueError):
+            raise EvidenceError("GitHub JSON response unavailable or invalid") from None
+
+    def _request(self, path):
+        return request.Request(self.base + "/" + path, headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {self.token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+        })
+
+    @staticmethod
+    def _bounded(response, limit):
+        data = response.read(limit + 1)
+        if len(data) > limit:
+            raise EvidenceError("response exceeds configured size bound")
+        return data
+
+
+class _NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None

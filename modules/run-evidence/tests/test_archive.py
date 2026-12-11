@@ -12,6 +12,7 @@ from test_record import attempt, REPO, SHA, RAW
 
 
 class ArchiveTests(unittest.TestCase):
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -19,15 +20,6 @@ class ArchiveTests(unittest.TestCase):
         self.git_dir = self.root / "archive.git"
         subprocess.run(["git", "init", "--bare", "-q", str(self.git_dir)], check=True)
         self.archive = LocalArchive(self.git_dir)
-
-    def record(self, run_id=123, number=1, **changes):
-        run = attempt(id=run_id, run_attempt=number, **changes)
-        records = normalize(REPO, run_id, number, run, [], raw_logs=RAW)
-        return write_candidate(self.root / f"staging-{run_id}-{number}-{len(list(self.root.iterdir()))}",
-                               records, SHA)
-
-    def read(self, commit, path):
-        return subprocess.check_output(["git", "-C", str(self.git_dir), "show", f"{commit}:{path}"])
 
     def test_append_rerun_and_exact_repeat(self):
         first = self.record()
@@ -95,3 +87,12 @@ class ArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, "repository identity"):
             self.archive.append(different)
         self.assertEqual(result["commit"], self.archive.head())
+
+    def record(self, run_id=123, number=1, **changes):
+        run = attempt(id=run_id, run_attempt=number, **changes)
+        records = normalize(REPO, run_id, number, run, [], raw_logs=RAW)
+        return write_candidate(self.root / f"staging-{run_id}-{number}-{len(list(self.root.iterdir()))}",
+                               records, SHA)
+
+    def read(self, commit, path):
+        return subprocess.check_output(["git", "-C", str(self.git_dir), "show", f"{commit}:{path}"])

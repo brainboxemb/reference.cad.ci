@@ -23,25 +23,6 @@ from cad_model_merge_policy.policy import (
 )
 
 
-def workflow_run(
-    run_id,
-    status,
-    conclusion,
-    created_at,
-    *prs,
-    path=".github/workflows/ci.yml",
-):
-    return {
-        "id": run_id,
-        "event": "pull_request",
-        "path": path,
-        "status": status,
-        "conclusion": conclusion,
-        "created_at": created_at,
-        "pull_requests": [{"number": number} for number in prs],
-    }
-
-
 class MergePolicyTests(unittest.TestCase):
     def test_open_pull_request_requires_merge(self):
         self.assertTrue(merge_required({"state": "open", "merged": False}))
@@ -513,6 +494,25 @@ class MergePolicyTests(unittest.TestCase):
             method="POST",
             body={"ref": "dev"},
         )
+
+
+def workflow_run(
+    run_id,
+    status,
+    conclusion,
+    created_at,
+    *prs,
+    path=".github/workflows/ci.yml",
+):
+    return {
+        "id": run_id,
+        "event": "pull_request",
+        "path": path,
+        "status": status,
+        "conclusion": conclusion,
+        "created_at": created_at,
+        "pull_requests": [{"number": number} for number in prs],
+    }
 
 
 if __name__ == "__main__":

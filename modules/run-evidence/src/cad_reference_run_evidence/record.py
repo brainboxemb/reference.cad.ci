@@ -10,10 +10,6 @@ import re
 import tempfile
 
 
-class EvidenceError(ValueError):
-    """Invalid or inconsistent run evidence."""
-
-
 _REPO = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 _WORKFLOW = re.compile(r"\.github/workflows/([a-z0-9][a-z0-9_-]*)\.ya?ml")
 _SHA = re.compile(r"[0-9a-f]{40}")
@@ -22,73 +18,9 @@ _STATES = {"success", "failure", "cancelled", "skipped", "timed_out",
 _LANES = {"main", "dev", "exp"}
 
 
-def repository_name(value):
-    if not isinstance(value, str) or not _REPO.fullmatch(value):
-        raise EvidenceError("invalid repository")
-    return value
+class EvidenceError(ValueError):
+    """Invalid or inconsistent run evidence."""
 
-
-def positive(value):
-    if type(value) is not int or value < 1:
-        raise EvidenceError("expected positive integer identity")
-    return value
-
-
-def utc(value):
-    if not isinstance(value, str):
-        return None
-    try:
-        time = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return time.astimezone(timezone.utc) if time.tzinfo is not None else None
-    except (ValueError, OverflowError):
-        return None
-
-
-def seconds(start, end):
-    a, b = utc(start), utc(end)
-    return (b - a).total_seconds() if a is not None and b is not None and b >= a else None
-
-
-def _sha(value):
-    return value if isinstance(value, str) and _SHA.fullmatch(value) else None
-
-
-def _object(value):
-    return value if isinstance(value, dict) else {}
-
-
-def _context(run, repo_id):
-    """Use GitHub's run-linked PR association for naming, never qualification.
-
-    GitHub updates the associated PR head and base after subsequent pushes.
-    The number is diagnostic; those mutable SHAs are not the event snapshot.
-    """
-    if run.get("event") in {"pull_request", "pull_request_target"}:
-        head_repo = _object(run.get("head_repository")).get("id")
-        candidates = []
-        for pr in run.get("pull_requests") or []:
-            head, base = _object(pr.get("head")), _object(pr.get("base"))
-            if (type(pr.get("number")) is int and pr["number"] > 0
-                    and head.get("ref") == run.get("head_branch")
-                    and _object(base.get("repo")).get("id") == repo_id
-                    and type(head_repo) is int
-                    and _object(head.get("repo")).get("id") == head_repo):
-                candidates.append(pr)
-        if len(candidates) == 1:
-            pr = candidates[0]
-            base, head = pr["base"], pr["head"]
-            association = {
-                "basis": "current_github_run_pr_association",
-                "number": pr["number"], "head_sha": _sha(head.get("sha")),
-                "base_ref": base.get("ref"), "base_sha": _sha(base.get("sha")),
-                "head_matches_attempt": head.get("sha") == run.get("head_sha"),
-            }
-            return f"pr_{pr['number']}", pr["number"], association
-        return "pr_unknown", None, None
-    # TEST is not inferred from arbitrary dispatch inputs or source branch names.
-    if run.get("event") in {"push", "workflow_dispatch"} and run.get("head_branch") in _LANES:
-        return run["head_branch"], None, None
-    return "other", None, None
 
 def normalize(repository, run_id, attempt, run, jobs, *, raw_logs, jobs_complete=True):
     """Produce the first read-only schema-1 archive candidate.
@@ -196,10 +128,6 @@ def normalize(repository, run_id, attempt, run, jobs, *, raw_logs, jobs_complete
     }
 
 
-def _encoded(value):
-    return (json.dumps(value, indent=2, sort_keys=True, ensure_ascii=True) + "\n").encode()
-
-
 def write_candidate(root: Path, records: dict, collector_revision: str) -> Path:
     """Stage an immutable local candidate, not an accepted LOG ref."""
     if _sha(collector_revision) is None:
@@ -240,3 +168,76 @@ def write_candidate(root: Path, records: dict, collector_revision: str) -> Path:
         (stage / "manifest.json").write_bytes(_encoded(manifest))
         stage.rename(destination)
     return destination
+
+
+def repository_name(value):
+    if not isinstance(value, str) or not _REPO.fullmatch(value):
+        raise EvidenceError("invalid repository")
+    return value
+
+
+def positive(value):
+    if type(value) is not int or value < 1:
+        raise EvidenceError("expected positive integer identity")
+    return value
+
+
+def utc(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        time = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return time.astimezone(timezone.utc) if time.tzinfo is not None else None
+    except (ValueError, OverflowError):
+        return None
+
+
+def seconds(start, end):
+    a, b = utc(start), utc(end)
+    return (b - a).total_seconds() if a is not None and b is not None and b >= a else None
+
+
+def _sha(value):
+    return value if isinstance(value, str) and _SHA.fullmatch(value) else None
+
+
+def _object(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _context(run, repo_id):
+    """Use GitHub's run-linked PR association for naming, never qualification.
+
+    GitHub updates the associated PR head and base after subsequent pushes.
+    The number is diagnostic; those mutable SHAs are not the event snapshot.
+    """
+    if run.get("event") in {"pull_request", "pull_request_target"}:
+        head_repo = _object(run.get("head_repository")).get("id")
+        candidates = []
+        for pr in run.get("pull_requests") or []:
+            head, base = _object(pr.get("head")), _object(pr.get("base"))
+            if (type(pr.get("number")) is int and pr["number"] > 0
+                    and head.get("ref") == run.get("head_branch")
+                    and _object(base.get("repo")).get("id") == repo_id
+                    and type(head_repo) is int
+                    and _object(head.get("repo")).get("id") == head_repo):
+                candidates.append(pr)
+        if len(candidates) == 1:
+            pr = candidates[0]
+            base, head = pr["base"], pr["head"]
+            association = {
+                "basis": "current_github_run_pr_association",
+                "number": pr["number"], "head_sha": _sha(head.get("sha")),
+                "base_ref": base.get("ref"), "base_sha": _sha(base.get("sha")),
+                "head_matches_attempt": head.get("sha") == run.get("head_sha"),
+            }
+            return f"pr_{pr['number']}", pr["number"], association
+        return "pr_unknown", None, None
+    # TEST is not inferred from arbitrary dispatch inputs or source branch names.
+    if run.get("event") in {"push", "workflow_dispatch"} and run.get("head_branch") in _LANES:
+        return run["head_branch"], None, None
+    return "other", None, None
+
+
+def _encoded(value):
+    return (json.dumps(value, indent=2, sort_keys=True, ensure_ascii=True) + "\n").encode()

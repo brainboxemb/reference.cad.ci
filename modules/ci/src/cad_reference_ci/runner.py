@@ -5,6 +5,34 @@ import sys
 import tomllib
 
 
+def execute(modules):
+    install_dependencies(selected_dependencies(modules))
+
+    failures = []
+    for module in modules:
+        try:
+            execute_python_tests(module.root / "src", module.root / "tests")
+        except (subprocess.CalledProcessError, OSError) as exc:
+            print(f"Module {module.id} failed: {exc}", file=sys.stderr, flush=True)
+            failures.append(exc)
+    if failures:
+        # Keep the existing raising interface, but do not stop independent tests.
+        raise failures[0]
+
+
+def execute_python_tests(source, tests, *, cwd=None, pattern=None):
+    """Reuse the local-source unittest invocation for module and project owners."""
+    command = [sys.executable, "-m", "unittest", "discover", "-s", str(tests), "-v"]
+    if pattern is not None:
+        command.extend(["-p", pattern])
+    subprocess.run(
+        command,
+        env=_source_env(source),
+        cwd=cwd,
+        check=True,
+    )
+
+
 def selected_dependencies(modules):
     dependencies = []
     for module in modules:
@@ -37,30 +65,3 @@ def _source_env(source):
         os.pathsep + previous if previous else ""
     )
     return env
-
-
-def execute(modules):
-    install_dependencies(selected_dependencies(modules))
-
-    failures = []
-    for module in modules:
-        try:
-            execute_python_tests(module.root / "src", module.root / "tests")
-        except (subprocess.CalledProcessError, OSError) as exc:
-            print(f"Module {module.id} failed: {exc}", file=sys.stderr, flush=True)
-            failures.append(exc)
-    if failures:
-        # Keep the existing raising interface, but do not stop independent tests.
-        raise failures[0]
-
-def execute_python_tests(source, tests, *, cwd=None, pattern=None):
-    """Reuse the local-source unittest invocation for module and project owners."""
-    command = [sys.executable, "-m", "unittest", "discover", "-s", str(tests), "-v"]
-    if pattern is not None:
-        command.extend(["-p", pattern])
-    subprocess.run(
-        command,
-        env=_source_env(source),
-        cwd=cwd,
-        check=True,
-    )

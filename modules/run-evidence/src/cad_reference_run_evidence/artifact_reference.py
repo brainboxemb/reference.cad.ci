@@ -11,16 +11,6 @@ _KINDS = {".github/workflows/ci.yml": "acceptance-timing",
           ".github/workflows/scenario.yml": "scenario-suite"}
 
 
-def _reference(run, availability):
-    return {"kind": _KINDS[run["path"]], "availability": availability,
-            "basis": "github-api-run-link-name-and-creation-window",
-            "content_verified": False}
-
-
-def unavailable_reference(run):
-    return _reference(run, "unavailable")
-
-
 def artifact_reference(run, inventory):
     """Observe metadata for one reviewed artifact name, bound to this attempt.
 
@@ -67,3 +57,13 @@ def artifact_reference(run, inventory):
             "artifact_id": artifact_id, "digest": digest, "size_in_bytes": size,
             "created_at": created.isoformat().replace("+00:00", "Z"),
             "expires_at": expires.isoformat().replace("+00:00", "Z")}
+
+
+def unavailable_reference(run):
+    return _reference(run, "unavailable")
+
+
+def _reference(run, availability):
+    return {"kind": _KINDS[run["path"]], "availability": availability,
+            "basis": "github-api-run-link-name-and-creation-window",
+            "content_verified": False}
