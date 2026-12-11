@@ -1,5 +1,7 @@
 # CI architecture
 
+See the [CI functional requirements](../specifications/ci.md) for the consumer inventory and proposed behavior to preserve. Review the requirements before extending event and work selection.
+
 ## Responsibilities
 
 | Component | Responsibility |
