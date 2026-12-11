@@ -18,8 +18,11 @@ _PR_ACTIONS = {"opened", "synchronize", "reopened", "ready_for_review",
 
 def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
             repository_id: int, source_ref: str, draft_feedback: bool = False,
-            change_entries: bool = False, regular_first_parent: bool = False) -> dict:
+            change_entries: bool = False, regular_first_parent: bool = False,
+            require_pr_merge: bool = False) -> dict:
     """Resolve source identity and comparison evidence without product work."""
+    if type(require_pr_merge) is not bool:
+        raise ConfigError("invalid PR merge requirement")
     if type(change_entries) is not bool:
         raise ConfigError("invalid change entries request")
     if type(draft_feedback) is not bool:
@@ -49,7 +52,7 @@ def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
     if change_entries:
         result["change_entries"] = None
     if event_name == "pull_request":
-        _pull_request(root, event, source_ref, result)
+        _pull_request(root, event, source_ref, result, require_pr_merge=require_pr_merge)
     else:
         _branch_event(root, event, source_ref, result)
     if draft_feedback:
@@ -65,11 +68,11 @@ def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
 
 def resolve_hosted(root: Path, env, *, draft_feedback: bool = False,
                    change_entries: bool = False,
-                   regular_first_parent: bool = False) -> dict:
+                   regular_first_parent: bool = False, require_pr_merge: bool = False) -> dict:
     """Read the explicit hosted context and resolve its change evidence."""
     return resolve(root, **hosted_inputs(env), draft_feedback=draft_feedback,
                    change_entries=change_entries,
-                   regular_first_parent=regular_first_parent)
+                   regular_first_parent=regular_first_parent, require_pr_merge=require_pr_merge)
 
 
 def hosted_inputs(env) -> dict:
@@ -224,7 +227,7 @@ def validate_branch(root: Path, value: str) -> str:
     return value
 
 
-def _pull_request(root, event, source_ref, result):
+def _pull_request(root, event, source_ref, result, *, require_pr_merge=False):
     row = _mapping(event.get("pull_request"))
     head, base = _mapping(row.get("head")), _mapping(row.get("base"))
     number = _positive_id(event.get("number"), "PR number")
@@ -247,6 +250,8 @@ def _pull_request(root, event, source_ref, result):
     )
     checkout = result["checkout_sha"]
     if checkout == head_sha:
+        if require_pr_merge:
+            raise ConfigError("verified PR merge checkout required")
         try:
             bases = _git(root, "merge-base", "--all", base_sha, head_sha).decode().split()
         except (OSError, subprocess.CalledProcessError):
