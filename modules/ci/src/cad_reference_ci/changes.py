@@ -90,6 +90,22 @@ def require_clean_checkout(root: Path, sha: str) -> None:
         raise ConfigError("cannot verify consumer checkout") from exc
 
 
+def committed_entries(root: Path, sha: str, paths) -> dict:
+    """Read exact tree entries for literal paths or directory prefixes."""
+    sha = _required_sha(sha, "configuration source")
+    names = sorted({relative(path).as_posix() for path in paths})
+    if not names:
+        raise ConfigError("empty configuration inventory")
+    try:
+        if _git(root, "cat-file", "-t", sha).strip() != b"commit":
+            raise ConfigError("configuration source is not a commit")
+        raw = _git(root, "--literal-pathspecs", "ls-tree", "-r", "-z",
+                   sha, "--", *names)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ConfigError("cannot read committed configuration inventory") from exc
+    return _tree_entries(raw)
+
+
 def tracked_paths(root: Path, sha: str, prefix: str) -> list[str]:
     """List committed paths beneath a literal repository-relative prefix."""
     sha = _required_sha(sha, "configuration source")
@@ -110,9 +126,7 @@ def configuration_identity(root: Path, sha: str, paths) -> dict[str, str]:
     if not names:
         raise ConfigError("empty configuration inventory")
     try:
-        raw = _git(root, "--literal-pathspecs", "ls-tree", "-r", "-z",
-                   sha, "--", *names)
-        entries = _tree_entries(raw)
+        entries = committed_entries(root, sha, names)
         identities = {}
         for name in names:
             target = contained(root, relative(name))

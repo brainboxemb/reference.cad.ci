@@ -40,6 +40,42 @@ def verify_consumer_plan(root, plan, event_name, event, *, event_sha,
     return actual
 
 
+def verify_consumer_policy(root, plan, event_name, event, *, event_sha,
+                           repository_id, source_ref):
+    """Check a retained PR plan against the exact event target policy.
+
+    Only the unchanged-policy fixture path is supported. The caller must
+    supply trusted event inputs; this action cannot approve policy changes.
+    """
+    if event_name != "pull_request":
+        raise ConfigError("isolated policy verification requires a pull request")
+    root = Path(root).resolve()
+    actual = verify_consumer_plan(
+        root, plan, event_name, event, event_sha=event_sha,
+        repository_id=repository_id, source_ref=source_ref)
+    source = actual["source"]
+    roots = load_roots(root)
+    durable = {name for name in actual["configuration"]
+               if PurePosixPath(name).name != "build.yml"}
+    prefixes = sorted(durable | {roots.modules.as_posix()})
+    target = changes.committed_entries(root, source["target_sha"], prefixes)
+    candidate = changes.committed_entries(root, source["checkout_sha"], prefixes)
+    for entries in (target, candidate):
+        durable.update(name for name in entries
+                       if PurePosixPath(name).name == "ci.yml"
+                       and PurePosixPath(name).parent.parent == roots.modules)
+    for name in sorted(durable):
+        row = target.get(name)
+        if (row is None or row[0] not in ("100644", "100755")
+                or row[1] != "blob" or candidate.get(name) != row):
+            raise ConfigError(f"unapproved durable policy change: {name}")
+    changes.require_configuration(root, actual["configuration"])
+    changes.require_clean_checkout(root, source["checkout_sha"])
+    return {"target_sha": source["target_sha"],
+            "plan_sha256": actual["plan_sha256"],
+            "verified_paths": sorted(durable)}
+
+
 def plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref,
                  draft_feedback=False):
     """Read exact event and changed-path evidence without executing product work."""
