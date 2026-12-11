@@ -7,7 +7,7 @@ import re
 import subprocess
 from time import perf_counter
 
-from . import changes, jobs, project_checks, runner
+from . import changes, dependencies, jobs, project_checks, runner
 from .items import select
 from .roots import ConfigError, contained, relative
 
@@ -22,7 +22,7 @@ def resolve_execution(root, roots, modules, module_plan, host_plan):
     selected = select(modules, [row["module"] for row in module_plan["include"]])
     projects = project_checks.required_owners(
         root, roots, [row["project"] for row in host_plan["include"]])
-    requests, dependencies = runner.resolve_dependencies(selected)
+    requests, requirements = runner.resolve_dependencies(selected)
     checks = [
         _check(root, f"module:{module.id}", root,
                module.root / "src", module.root / "tests",
@@ -31,12 +31,14 @@ def resolve_execution(root, roots, modules, module_plan, host_plan):
     ]
     checks.extend(_check(root, f"project:{ident}:host-tests", *owner)
                   for ident, owner in projects.items())
+    by_subject = {row["subject"]: row for row in checks}
+    ordered = _ordered_subjects(checks)
     return {"scheduler": "local", "fail_fast": False,
             "runtime": runner.runtime_identity(),
             "timeouts": {"setup_seconds": _SETUP_TIMEOUT_SECONDS,
                          "check_seconds": _CHECK_TIMEOUT_SECONDS},
-            "dependencies": list(dependencies),
-            "checks": checks}
+            "dependencies": list(requirements),
+            "checks": [by_subject[subject] for subject in ordered]}
 
 
 def execute(root, plan, policy, output):
@@ -62,7 +64,8 @@ def execute(root, plan, policy, output):
 
     dependencies = tuple(execution["dependencies"])
     decisions = _decisions(plan)
-    if list(work) != [_subject(kind, ident) for kind, ident, selected, _ in decisions if selected]:
+    if (list(work) != _ordered_subjects(execution["checks"])
+            or list(work) != [_subject(kind, ident) for kind, ident, selected, _ in decisions if selected]):
         raise ConfigError("verified selection does not match executable owners")
     identity = _identity(plan, policy)
     _require_identity(root, plan)
@@ -79,18 +82,20 @@ def execute(root, plan, policy, output):
     })
 
     results = []
+    outcomes = {"module-setup": setup["status"]}
     for kind, ident, selected, reason in decisions:
         subject = _subject(kind, ident)
         if not selected:
             outcome = _not_run("skipped", "NOT_SELECTED")
-        elif "module-setup" in prerequisites[subject] and setup["status"] == "failure":
-            outcome = _not_run("blocked", "MODULE_SETUP_FAILED")
+        elif blocked := _blocked_reason(prerequisites[subject], outcomes):
+            outcome = _not_run("blocked", blocked)
         else:
             _require_identity(root, plan)
             cwd, source, tests = work[subject]
             outcome = _invoke(runner.execute_python_tests, source, tests, cwd=cwd,
                               timeout=execution["timeouts"]["check_seconds"])
             _require_identity(root, plan)
+        outcomes[subject] = outcome["status"]
         receipt_path = _receipt_path(kind, ident)
         _write_record(output, records, receipt_path, {
             "schema": 1, "kind": "consumer-check-result", **identity,
@@ -151,6 +156,7 @@ def verify_result(root, plan, policy, output):
                             "dependencies": execution["dependencies"], **setup_outcome})
     required = {row["subject"]: row["requires"] for row in execution["checks"]}
     checks = []
+    outcomes = {"module-setup": setup_outcome["status"]}
     elapsed = setup_outcome["elapsed_seconds"]
     for kind, ident, selected, reason in decisions:
         subject = _subject(kind, ident)
@@ -159,9 +165,10 @@ def verify_result(root, plan, policy, output):
         expected = None
         if not selected:
             expected = _not_run("skipped", "NOT_SELECTED")
-        elif "module-setup" in required[subject] and setup_outcome["status"] == "failure":
-            expected = _not_run("blocked", "MODULE_SETUP_FAILED")
+        elif blocked := _blocked_reason(required[subject], outcomes):
+            expected = _not_run("blocked", blocked)
         outcome = _validated_outcome(row, expected)
+        outcomes[subject] = outcome["status"]
         _require_record(row, {"schema": 1, "kind": "consumer-check-result", **identity,
                               "subject": subject, "selected": selected,
                               "selection_reason": reason, **outcome})
@@ -180,6 +187,23 @@ def verify_result(root, plan, policy, output):
         "elapsed_seconds": duration,
     })
     return result
+
+
+def _ordered_subjects(checks):
+    graph = {"module-setup": ()}
+    for row in checks:
+        if row["subject"] in graph:
+            raise ConfigError("duplicate execution subject")
+        graph[row["subject"]] = row["requires"]
+    ordered = dependencies.prerequisite_order(graph, tuple(graph))
+    return [subject for subject in ordered if subject != "module-setup"]
+
+
+def _blocked_reason(required, outcomes):
+    failed = [subject for subject in required if outcomes.get(subject) != "success"]
+    if not failed:
+        return None
+    return "MODULE_SETUP_FAILED" if failed == ["module-setup"] else "PREREQUISITE_FAILED"
 
 
 def _decisions(plan):

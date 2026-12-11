@@ -8,6 +8,7 @@ The [CI design](../../../docs/dhf/architecture/ci.md) defines the entrypoint, ex
 | [roots.py](../src/cad_reference_ci/roots.py) | Load root mappings and project configuration; select affected roots and output paths |
 | [changes.py](../src/cad_reference_ci/changes.py) | Validate event and checkout identity; read complete changed paths |
 | [policy_checks.py](../src/cad_reference_ci/policy_checks.py) | Compare exact target and candidate durable policy inventories for review and the unchanged-policy gate |
+| [dependencies.py](../src/cad_reference_ci/dependencies.py) | Validate owner-provided dependency graphs and derive deterministic upstream/downstream order |
 | [items.py](../src/cad_reference_ci/items.py) | Discover shared modules and select affected owners using watch and impact |
 | [module_checks.py](../src/cad_reference_ci/module_checks.py) | Plan affected module checks or run configured module tests |
 | [project_checks.py](../src/cad_reference_ci/project_checks.py) | Plan required/requested host scope and run explicit project-local host tests |
