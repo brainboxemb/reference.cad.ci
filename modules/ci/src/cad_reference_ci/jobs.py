@@ -57,10 +57,9 @@ def resolve(repo, project_id, job_id, requested, *, scheduler="local"):
     if roots.multi:
         project = next((p for p in roots.projects if p.id == project_id), None)
     else:
-        config = mapping(repo / "ci.yml")
-        profile = config.get("profile")
+        profile = roots.projects[0].profile
         if (not isinstance(project_id, str) or not _ID.fullmatch(project_id)
-                or profile not in ("library", "catalog", "tool")):
+                or profile is None):
             raise ConfigError("Job requires a configured consumer profile")
         project = ProjectRoot(project_id, PurePosixPath("."), profile)
     if project is None or project.profile is None:

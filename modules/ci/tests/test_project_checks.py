@@ -143,3 +143,18 @@ class ProjectChecks(unittest.TestCase):
             with self.assertRaisesRegex(ConfigError, "configuration has uncommitted changes"):
                 run_projects(self.repo, "test", self.repo / "plan.json")
         process.assert_not_called()
+
+    def test_single_root_uses_local_profile_and_output(self):
+        root = self.repo / "lib"
+        (root / ".gitignore").write_text("/build/\n")
+        self.git("add", "lib/.gitignore")
+        self.git("commit", "-qm", "Ignore generated output")
+        # A standalone consumer does not read its enclosing configuration.
+        (self.repo / "ci.yml").unlink()
+        result = run_projects(root, "test", root / "build/host-plan.json")
+        self.assertEqual({"selected": ["default"], "failed": []}, result)
+        record = json.loads((root / "build/test/host-tests.json").read_text())
+        self.assertEqual("default", record["project"])
+        self.assertEqual("passed", record["status"])
+        self.assertEqual(self.git("rev-parse", "HEAD").strip(), record["source_sha"])
+        self.assertFalse((root / "build/test/default").exists())

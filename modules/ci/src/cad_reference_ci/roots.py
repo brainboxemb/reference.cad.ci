@@ -105,7 +105,9 @@ def load_roots(repo: Path) -> RepositoryRoots:
     if overlaps(modules, output):
         raise ConfigError("shared modules and output roots overlap")
     if "projects" not in roots:
-        return RepositoryRoots((ProjectRoot("default", PurePosixPath("."), None),),
+        profile = (_validate_project(repo, PurePosixPath("."), "default", config)
+                   if "profile" in config else None)
+        return RepositoryRoots((ProjectRoot("default", PurePosixPath("."), profile),),
                                modules, output, False)
     declared = roots["projects"]
     if not isinstance(declared, dict) or not declared:
@@ -124,20 +126,30 @@ def load_roots(repo: Path) -> RepositoryRoots:
             raise ConfigError(f"overlapping project roots: {path}")
         target = contained(repo, path)
         local = mapping(contained(repo, path / "ci.yml"))
-        build = mapping(contained(repo, path / "build.yml"))
         if set(local) - {"schema", "profile", "roots", "dependencies", "execution"}:
             raise ConfigError(f"repository policy must remain at repository root: {target}")
-        profile = local.get("profile")
-        if not isinstance(profile, str) or profile not in {"library", "catalog", "tool"}:
-            raise ConfigError(f"unknown project profile: {name}")
-        local_roots = local.get("roots")
-        if not isinstance(local_roots, dict) or not local_roots:
-            raise ConfigError(f"project roots must be a non-empty mapping: {name}")
-        for value in local_roots.values():
-            contained(repo, path / relative(value))
-        tasks = build.get("tasks")
-        if not isinstance(tasks, list) or not tasks or not all(
-                isinstance(task, str) and _ID.fullmatch(task) for task in tasks):
-            raise ConfigError(f"invalid project task selection: {name}")
+        profile = _validate_project(repo, path, name, local)
         projects.append(ProjectRoot(name, path, profile))
     return RepositoryRoots(tuple(sorted(projects, key=lambda p: p.id)), modules, output, True)
+
+
+def _validate_project(repo, path, name, config):
+    """Validate existing product configuration for either root layout."""
+    profile = config.get("profile")
+    if not isinstance(profile, str) or profile not in {"library", "catalog", "tool"}:
+        raise ConfigError(f"unknown project profile: {name}")
+    local_roots = config.get("roots")
+    if not isinstance(local_roots, dict) or not local_roots:
+        raise ConfigError(f"project roots must be a non-empty mapping: {name}")
+    # A standalone root also declares shared repository roots.
+    keys = set(local_roots) - {"modules", "output"} if path == PurePosixPath(".") else set(local_roots)
+    if not keys:
+        raise ConfigError(f"project roots must describe product paths: {name}")
+    for key in keys:
+        contained(repo, path / relative(local_roots[key]))
+    build = mapping(contained(repo, path / "build.yml"))
+    tasks = build.get("tasks")
+    if not isinstance(tasks, list) or not tasks or not all(
+            isinstance(task, str) and _ID.fullmatch(task) for task in tasks):
+        raise ConfigError(f"invalid project task selection: {name}")
+    return profile

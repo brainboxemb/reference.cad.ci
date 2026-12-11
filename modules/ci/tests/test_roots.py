@@ -63,6 +63,18 @@ class RootTests(unittest.TestCase):
         self.assertEqual("build/dev", str(roots.output_path("dev", "default")))
         self.assertEqual(roots.projects, roots.affected(["src/example.py"]))
 
+    def test_explicit_single_root_profile(self):
+        consumer = self.repo / "lib"
+        roots = load_roots(consumer)
+        self.assertFalse(roots.multi)
+        self.assertEqual(("default", ".", "library"),
+                         (roots.projects[0].id, str(roots.projects[0].path),
+                          roots.projects[0].profile))
+        self.assertEqual("build/test", str(roots.output_path("test", "default")))
+        (consumer / "build.yml").write_text("schema: 1\ntasks: []\n")
+        with self.assertRaises(ConfigError):
+            load_roots(consumer)
+
     def test_invalid_and_overlapping_roots(self):
         for mapping in ("    lib: ../outside\n", "    lib: /absolute\n",
                         "    lib: .\n", "    lib: modules\n",
