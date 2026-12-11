@@ -6,10 +6,14 @@ from heapq import heappop, heappush
 from .roots import ConfigError
 
 
-def prerequisite_order(needs, selected):
-    """Expand selected IDs upstream, returning a stable prerequisite-first order."""
+def prerequisite_order(needs, selected, *, requested_order=False):
+    """Expand upstream, using declaration or explicit request priority."""
     graph, ordered = _validate(needs)
     included = _selection(graph, selected)
+    if type(requested_order) is not bool:
+        raise ConfigError("invalid prerequisite ordering request")
+    if requested_order:
+        return _requested_order(graph, selected)
     pending = list(included)
     while pending:
         for dependency in graph[pending.pop()]:
@@ -22,11 +26,32 @@ def prerequisite_order(needs, selected):
 def dependent_order(needs, changed):
     """Expand explicit impact seeds downstream, without adding upstream work."""
     graph, ordered = _validate(needs)
-    impacted = _selection(graph, changed)
-    for name in ordered:
-        if any(dependency in impacted for dependency in graph[name]):
-            impacted.add(name)
+    impacted = _expand_downstream(graph, ordered, _selection(graph, changed), set(graph))
     return tuple(name for name in ordered if name in impacted)
+
+
+def affected_selection(needs, selected, *, propagate=None, enabled=None):
+    """Expand owner-selected work over exported impact, in declaration order.
+
+    Direct selection does not imply propagation when explicit seeds are given.
+    Only enabled owners may be added automatically. Explicit selection is
+    preserved even for a disabled owner.
+    """
+    graph, ordered = _validate(needs)
+    direct = _selection(graph, selected)
+    seeds = set(direct) if propagate is None else _selection(graph, propagate)
+    if not seeds <= direct:
+        raise ConfigError("downstream impact seeds must be selected owners")
+    eligible = set(graph) if enabled is None else _selection(graph, enabled)
+    impacted = _expand_downstream(graph, ordered, seeds, eligible)
+    return tuple(name for name in graph if name in direct or name in impacted)
+
+
+def _expand_downstream(graph, ordered, seeds, enabled):
+    for name in ordered:
+        if name in enabled and any(dependency in seeds for dependency in graph[name]):
+            seeds.add(name)
+    return seeds
 
 
 def _validate(needs):
@@ -66,3 +91,21 @@ def _selection(graph, selected):
             or len(set(selected)) != len(selected)):
         raise ConfigError("invalid or unknown dependency selection")
     return set(selected)
+
+def _requested_order(graph, selected):
+    """Preserve the Rust controllers' prerequisite-first request traversal."""
+    completed = set()
+    ordered = []
+    for name in selected:
+        pending = [(name, False)]
+        while pending:
+            item, expanded = pending.pop()
+            if item in completed:
+                continue
+            if expanded:
+                completed.add(item)
+                ordered.append(item)
+            else:
+                pending.append((item, True))
+                pending.extend((required, False) for required in reversed(graph[item]))
+    return tuple(ordered)

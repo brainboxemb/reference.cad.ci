@@ -80,6 +80,25 @@ class ChangeEvidenceTests(unittest.TestCase):
                 }, actual)
                 git.assert_not_called()
 
+    def test_regular_first_parent_request_requires_raw_evidence(self):
+        with patch.object(changes, "_git") as git:
+            for options in ({"regular_first_parent": True},
+                            {"regular_first_parent": "true", "change_entries": True}):
+                with self.subTest(options=options), self.assertRaises(ConfigError):
+                    changes.resolve(Path("."), "push", {}, event_sha="a" * 40,
+                                    repository_id=1, source_ref="refs/heads/dev", **options)
+            git.assert_not_called()
+
+    def test_regular_first_parent_unavailable_never_eligible(self):
+        evidence = {"change_entries": [{"status": "M", "old_mode": "100644",
+                                        "new_mode": "100644"}],
+                    "event": "push", "comparison_base": "a" * 40,
+                    "comparison_head": "b" * 40, "checkout_sha": "b" * 40}
+        with patch.object(changes, "_git",
+                          side_effect=subprocess.CalledProcessError(128, "git")):
+            self.assertEqual({"eligible": False, "reason": "FIRST_PARENT_UNAVAILABLE"},
+                             changes._regular_first_parent(Path("."), evidence))
+
     def test_invalid_tree_inventory(self):
         for output in (b"partial", b"100644 blob invalid\tci.yml\0",
                        b"100644 blob " + b"a" * 40 + b"\t../ci.yml\0"):

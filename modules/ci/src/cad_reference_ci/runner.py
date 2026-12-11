@@ -1,11 +1,13 @@
 """Execute selected Python module tests from source (SCPF runner baseline)."""
+import hashlib
 import os
+from pathlib import Path
 import platform
 import subprocess
 import sys
 import tomllib
 
-from .roots import ConfigError
+from .roots import ConfigError, contained, relative
 
 
 def execute(modules):
@@ -43,6 +45,46 @@ def runtime_identity():
             "python_version": platform.python_version(),
             "cache_tag": sys.implementation.cache_tag,
             "platform": sys.platform, "machine": platform.machine()}
+
+
+def plan_rust_inputs(root, config, selected):
+    """Resolve existing Rust runner requirements without provisioning work."""
+    root = Path(root).resolve()
+    policy = config.get("runner")
+    actions = config.get("actions")
+    toolchain = config.get("toolchain")
+    if (not root.is_dir() or not isinstance(policy, dict)
+            or not isinstance(actions, dict) or not isinstance(toolchain, dict)):
+        raise ConfigError("invalid runner configuration")
+    known = set(actions)
+    chosen = _action_set(selected, known)
+    if len(chosen) != len(selected):
+        raise ConfigError("duplicate selected runner actions")
+    rust_actions = _action_set(policy.get("rust_actions"), known)
+    rust = toolchain.get("rust")
+    if not isinstance(rust, str) or not rust:
+        raise ConfigError("missing Rust toolchain identity")
+
+    cache_paths = _selected_values(policy, "input_caches", "paths", chosen, known)
+    workspaces = _selected_values(policy, "rust_workspaces", "paths", chosen, known)
+    packages = _selected_values(policy, "linux_packages", "packages", chosen, known)
+    artifact = policy.get("artifact", {})
+    if not isinstance(artifact, dict):
+        raise ConfigError("invalid artifact declaration")
+    artifact_actions = _action_set(artifact.get("actions", []), known)
+    artifact_paths = _strings(artifact.get("paths", []), "artifact paths")
+    artifact_name = _strings([artifact.get("name", "build")], "artifact name")[0]
+    return {
+        "rust_enabled": bool(chosen.intersection(rust_actions)),
+        "rust": rust,
+        "input_key": _input_key(root, policy.get("cache_inputs", [])),
+        "cache_paths": cache_paths,
+        "rust_workspaces": list(dict.fromkeys([". -> target", *workspaces])),
+        "linux_packages": packages,
+        "evidence_paths": _strings(policy.get("evidence_paths"), "evidence paths"),
+        "artifact_paths": artifact_paths if chosen.intersection(artifact_actions) else [],
+        "artifact_name": artifact_name,
+    }
 
 
 def selected_dependencies(modules):
@@ -93,3 +135,47 @@ def _source_env(source):
         os.pathsep + previous if previous else ""
     )
     return env
+
+
+def _strings(values, label):
+    if (not isinstance(values, (list, tuple))
+            or not all(isinstance(value, str) and value
+                       and not any(char in value for char in "\r\n\0")
+                       for value in values)):
+        raise ConfigError(f"invalid {label}")
+    return list(values)
+
+
+def _action_set(values, known):
+    names = _strings(values, "runner action selection")
+    if any(name not in known for name in names):
+        raise ConfigError("unknown runner action")
+    return set(names)
+
+
+def _selected_values(policy, key, field, selected, known):
+    groups = policy.get(key, [])
+    if not isinstance(groups, list):
+        raise ConfigError(f"invalid runner groups: {key}")
+    values = []
+    for group in groups:
+        if not isinstance(group, dict):
+            raise ConfigError(f"invalid runner group: {key}")
+        actions = _action_set(group.get("actions"), known)
+        entries = _strings(group.get(field), key)
+        if selected.intersection(actions):
+            values.extend(entries)
+    return list(dict.fromkeys(values))
+
+
+def _input_key(root, paths):
+    fingerprint = hashlib.sha256()
+    for name in _strings(paths, "cache inputs"):
+        path = contained(root, relative(name))
+        try:
+            if not path.is_file():
+                raise ConfigError(f"missing regular cache input: {name}")
+            fingerprint.update(name.encode("utf-8") + b"\0" + path.read_bytes())
+        except OSError as exc:
+            raise ConfigError(f"cannot read cache input: {name}") from exc
+    return fingerprint.hexdigest()

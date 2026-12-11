@@ -17,12 +17,17 @@ _PR_ACTIONS = {"opened", "synchronize", "reopened", "ready_for_review",
 
 
 def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
-            repository_id: int, source_ref: str, draft_feedback: bool = False, change_entries: bool = False) -> dict:
+            repository_id: int, source_ref: str, draft_feedback: bool = False,
+            change_entries: bool = False, regular_first_parent: bool = False) -> dict:
     """Resolve source identity and comparison evidence without product work."""
     if type(change_entries) is not bool:
         raise ConfigError("invalid change entries request")
     if type(draft_feedback) is not bool:
         raise ConfigError("invalid draft feedback request")
+    if type(regular_first_parent) is not bool:
+        raise ConfigError("invalid regular first-parent request")
+    if regular_first_parent and not change_entries:
+        raise ConfigError("regular first-parent comparison requires change entries")
     root = root.resolve()
     event_sha = _required_sha(event_sha, "event")
     repository_id = _positive_id(repository_id, "repository")
@@ -51,16 +56,20 @@ def resolve(root: Path, event_name: str, event: dict, *, event_sha: str,
         if result["event"] != "pull_request" or result["draft"] is not True:
             raise ConfigError("draft feedback requires a draft pull request")
         result["draft_comparison"] = _draft_comparison(root, event, result)
+    if regular_first_parent:
+        result["regular_first_parent"] = _regular_first_parent(root, result)
     if _checkout(root) != checkout:
         raise ConfigError("checkout changed during change planning")
     return result
 
 
 def resolve_hosted(root: Path, env, *, draft_feedback: bool = False,
-                   change_entries: bool = False) -> dict:
+                   change_entries: bool = False,
+                   regular_first_parent: bool = False) -> dict:
     """Read the explicit hosted context and resolve its change evidence."""
     return resolve(root, **hosted_inputs(env), draft_feedback=draft_feedback,
-                   change_entries=change_entries)
+                   change_entries=change_entries,
+                   regular_first_parent=regular_first_parent)
 
 
 def hosted_inputs(env) -> dict:
@@ -310,6 +319,29 @@ def _branch_event(root, event, source_ref, result):
         result["comparison_reason"] = "PUSH_BEFORE_UNAVAILABLE"
         return
     _compare(root, result, before, result["checkout_sha"], "PUSH_ANCESTOR")
+
+
+def _regular_first_parent(root, evidence):
+    """Report the common strict Git gate without applying product path rules."""
+    entries = evidence["change_entries"]
+    base, head = evidence["comparison_base"], evidence["comparison_head"]
+    if entries is None or head != evidence["checkout_sha"]:
+        return {"eligible": False, "reason": "COMPARISON_UNAVAILABLE"}
+    if evidence["event"] == "pull_request" and base != evidence["target_sha"]:
+        return {"eligible": False, "reason": "PR_TARGET_NOT_COMPARISON_BASE"}
+    try:
+        parent = _git(root, "rev-parse", "--verify", f"{head}^1").decode().strip()
+    except (OSError, UnicodeError, subprocess.CalledProcessError):
+        return {"eligible": False, "reason": "FIRST_PARENT_UNAVAILABLE"}
+    if parent != base:
+        return {"eligible": False, "reason": "COMPARISON_BASE_NOT_FIRST_PARENT"}
+    if not entries:
+        return {"eligible": False, "reason": "EMPTY_COMPARISON"}
+    if any((row["status"], row["old_mode"], row["new_mode"]) not in
+           {("A", "000000", "100644"), ("M", "100644", "100644")}
+           for row in entries):
+        return {"eligible": False, "reason": "NON_REGULAR_CHANGE"}
+    return {"eligible": True, "reason": "REGULAR_FIRST_PARENT_CHANGES"}
 
 
 def _commit_parents(root, checkout):
