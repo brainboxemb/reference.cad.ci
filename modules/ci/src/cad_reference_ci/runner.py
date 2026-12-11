@@ -23,7 +23,7 @@ def execute(modules):
         raise failures[0]
 
 
-def execute_python_tests(source, tests, *, cwd=None, pattern=None):
+def execute_python_tests(source, tests, *, cwd=None, pattern=None, timeout=None):
     """Reuse the local-source unittest invocation for module and project owners."""
     command = [sys.executable, "-m", "unittest", "discover", "-s", str(tests), "-v"]
     if pattern is not None:
@@ -33,6 +33,7 @@ def execute_python_tests(source, tests, *, cwd=None, pattern=None):
         env=_source_env(source),
         cwd=cwd,
         check=True,
+        timeout=timeout,
     )
 
 
@@ -68,7 +69,7 @@ def resolve_dependencies(modules):
     return requests, tuple(dict.fromkeys(dependencies))
 
 
-def install_dependencies(dependencies):
+def install_dependencies(dependencies, *, timeout=None):
     if dependencies:
         subprocess.run(
             [
@@ -80,6 +81,7 @@ def install_dependencies(dependencies):
                 *dependencies,
             ],
             check=True,
+            timeout=timeout,
         )
 
 

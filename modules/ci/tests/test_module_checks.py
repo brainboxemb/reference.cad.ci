@@ -13,7 +13,7 @@ from cad_reference_ci.items import discover_modules, select, select_affected
 from cad_reference_ci.module_checks import plan
 from cad_reference_ci.ci import plan_modules, run_modules
 from cad_reference_ci.roots import ConfigError, load_roots
-from cad_reference_ci.runner import execute, selected_dependencies
+from cad_reference_ci.runner import execute, execute_python_tests, install_dependencies, selected_dependencies
 
 
 class ModuleChecks(unittest.TestCase):
@@ -49,6 +49,23 @@ class ModuleChecks(unittest.TestCase):
             str(self.repo / "shared/b/src")))
         with self.assertRaises(ConfigError):
             select(modules, ("missing",))
+
+    def test_runner_forwards_watchdog_to_setup_and_test_subprocess(self):
+        module = self.repo / "shared/a"
+        with patch("cad_reference_ci.runner.subprocess.run") as run:
+            install_dependencies(("PyYAML==6.0.2",), timeout=180)
+            execute_python_tests(module / "src", module / "tests", timeout=120)
+        self.assertEqual([180, 120], [call.kwargs["timeout"] for call in run.call_args_list])
+
+    def test_real_test_subprocess_timeout(self):
+        module = self.repo / "shared/a"
+        (module / "tests/test_slow.py").write_text(
+            "import time\nimport unittest\n"
+            "class Slow(unittest.TestCase):\n"
+            "    def test_slow(self):\n        time.sleep(10)\n",
+            encoding="utf-8")
+        with self.assertRaises(subprocess.TimeoutExpired):
+            execute_python_tests(module / "src", module / "tests", timeout=0.1)
 
     def test_top_level_runner_continues_after_module_failure(self):
         self.module("c")

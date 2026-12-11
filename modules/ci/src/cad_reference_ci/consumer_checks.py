@@ -13,6 +13,8 @@ from .roots import ConfigError, contained, relative
 
 
 _MAX_RECORD_BYTES = 16 * 1024 * 1024
+_SETUP_TIMEOUT_SECONDS = 180
+_CHECK_TIMEOUT_SECONDS = 120
 
 
 def resolve_execution(root, roots, modules, module_plan, host_plan):
@@ -31,6 +33,8 @@ def resolve_execution(root, roots, modules, module_plan, host_plan):
                   for ident, owner in projects.items())
     return {"scheduler": "local", "fail_fast": False,
             "runtime": runner.runtime_identity(),
+            "timeouts": {"setup_seconds": _SETUP_TIMEOUT_SECONDS,
+                         "check_seconds": _CHECK_TIMEOUT_SECONDS},
             "dependencies": list(dependencies),
             "checks": checks}
 
@@ -66,7 +70,7 @@ def execute(root, plan, policy, output):
     records = {}
     _write_record(output, records, "consumer-plan.json", plan)
     _write_record(output, records, "policy.json", policy)
-    setup = _setup(dependencies)
+    setup = _setup(dependencies, execution["timeouts"]["setup_seconds"])
     _require_identity(root, plan)
     _write_record(output, records, "setup.json", {
         "schema": 1, "kind": "consumer-setup-result", **identity,
@@ -84,7 +88,8 @@ def execute(root, plan, policy, output):
         else:
             _require_identity(root, plan)
             cwd, source, tests = work[subject]
-            outcome = _invoke(runner.execute_python_tests, source, tests, cwd=cwd)
+            outcome = _invoke(runner.execute_python_tests, source, tests, cwd=cwd,
+                              timeout=execution["timeouts"]["check_seconds"])
             _require_identity(root, plan)
         receipt_path = _receipt_path(kind, ident)
         _write_record(output, records, receipt_path, {
@@ -266,7 +271,8 @@ def _validated_outcome(row, expected):
               and reason == "PROCESS_PASSED")
              or (status == "failure" and type(code) is int and code != 0
                  and reason == "PROCESS_FAILED")
-             or (status == "failure" and code is None and reason == "PROCESS_START_ERROR"))
+             or (status == "failure" and code is None
+                 and reason in ("PROCESS_START_ERROR", "PROCESS_TIMEOUT")))
     if not valid:
         raise ConfigError("invalid consumer process outcome")
     return outcome
@@ -323,16 +329,18 @@ def _require_identity(root, plan):
         raise ConfigError("consumer runtime changed during execution")
 
 
-def _setup(dependencies):
+def _setup(dependencies, timeout):
     if not dependencies:
         return _not_run("skipped", "NO_MODULE_DEPENDENCIES")
-    return _invoke(runner.install_dependencies, dependencies)
+    return _invoke(runner.install_dependencies, dependencies, timeout=timeout)
 
 
 def _invoke(operation, *args, **kwargs):
     started = perf_counter()
     try:
         operation(*args, **kwargs)
+    except subprocess.TimeoutExpired:
+        status, code, reason = "failure", None, "PROCESS_TIMEOUT"
     except subprocess.CalledProcessError as exc:
         status, code, reason = "failure", exc.returncode, "PROCESS_FAILED"
     except OSError:
