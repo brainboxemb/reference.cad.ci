@@ -6,7 +6,7 @@ import os
 from pathlib import Path, PurePosixPath
 from time import perf_counter
 
-from . import changes, consumer_checks, jobs, module_checks, project_checks
+from . import changes, consumer_checks, jobs, module_checks, policy_checks, project_checks
 from .items import classify_paths, discover_modules
 from .roots import ConfigError, contained, load_roots, mapping
 
@@ -55,38 +55,30 @@ def run_consumer(root, plan, event_name, event, *, event_sha, repository_id,
 
 def verify_consumer_policy(root, plan, event_name, event, *, event_sha,
                            repository_id, source_ref):
-    """Check a retained PR plan against the exact event target policy.
+    """Allow isolated execution only when the exact target policy is unchanged."""
+    report = review_consumer_policy(
+        root, plan, event_name, event, event_sha=event_sha,
+        repository_id=repository_id, source_ref=source_ref)
+    for row in report["paths"]:
+        if row["status"] != "unchanged":
+            raise ConfigError(f"unapproved durable policy change: {row['path']}")
+    return {"target_sha": report["target_sha"], "plan_sha256": report["plan_sha256"],
+            "verified_paths": [row["path"] for row in report["paths"]]}
 
-    Only the unchanged-policy fixture path is supported. The caller must
-    supply trusted event inputs; this action cannot approve policy changes.
-    """
+
+def review_consumer_policy(root, plan, event_name, event, *, event_sha,
+                           repository_id, source_ref):
+    """Describe exact proposed durable PR policy changes without approving them."""
     if event_name != "pull_request":
         raise ConfigError("isolated policy verification requires a pull request")
     root = Path(root).resolve()
     actual = verify_consumer_plan(
         root, plan, event_name, event, event_sha=event_sha,
         repository_id=repository_id, source_ref=source_ref)
-    source = actual["source"]
-    roots = load_roots(root)
-    durable = {name for name in actual["configuration"]
-               if PurePosixPath(name).name != "build.yml"}
-    prefixes = sorted(durable | {roots.modules.as_posix()})
-    target = changes.committed_entries(root, source["target_sha"], prefixes)
-    candidate = changes.committed_entries(root, source["checkout_sha"], prefixes)
-    for entries in (target, candidate):
-        durable.update(name for name in entries
-                       if PurePosixPath(name).name == "ci.yml"
-                       and PurePosixPath(name).parent.parent == roots.modules)
-    for name in sorted(durable):
-        row = target.get(name)
-        if (row is None or row[0] not in ("100644", "100755")
-                or row[1] != "blob" or candidate.get(name) != row):
-            raise ConfigError(f"unapproved durable policy change: {name}")
+    report = policy_checks.review(root, actual)
     changes.require_configuration(root, actual["configuration"])
-    changes.require_clean_checkout(root, source["checkout_sha"])
-    return {"target_sha": source["target_sha"],
-            "plan_sha256": actual["plan_sha256"],
-            "verified_paths": sorted(durable)}
+    changes.require_clean_checkout(root, actual["source"]["checkout_sha"])
+    return report
 
 
 def plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref,
@@ -152,6 +144,8 @@ def main():
                          help="Read exact hosted change evidence without running tests")
     actions.add_argument("--plan-consumer", action="store_true",
                          help="Compose an integrated consumer plan without running tests")
+    actions.add_argument("--review-consumer-policy", action="store_true",
+                         help="Inspect proposed durable PR policy changes without approval")
     actions.add_argument("--run-consumer", action="store_true",
                          help="Execute a retained isolated consumer PR plan")
     parser.add_argument("--draft-feedback", action="store_true",
@@ -182,6 +176,17 @@ def main():
                 result = changes.resolve_hosted(args.root, os.environ,
                                                 draft_feedback=args.draft_feedback,
                                                 change_entries=args.change_entries)
+        except ConfigError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
+        return 0
+    if args.review_consumer_policy:
+        if (args.project is not None or args.id is not None or args.output is not None
+                or args.request is None or any(value is not None for value in project_fields)):
+            parser.error("--review-consumer-policy requires --request only")
+        try:
+            result = review_consumer_policy(args.root, _read_consumer_plan(args.request),
+                                            **changes.hosted_inputs(os.environ))
         except ConfigError as exc:
             parser.error(str(exc))
         print(json.dumps(result, indent=2))

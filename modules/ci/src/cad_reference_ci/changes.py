@@ -143,6 +143,24 @@ def tracked_paths(root: Path, sha: str, prefix: str) -> list[str]:
     return _paths(data)
 
 
+def read_configuration_blob(root: Path, row, name: str) -> bytes:
+    """Read bounded bytes from a committed regular configuration blob."""
+    if row is None or row[0] not in ("100644", "100755") or row[1] != "blob":
+        raise ConfigError(f"configuration is not a tracked regular file: {name}")
+    try:
+        size = int(_git(root, "cat-file", "-s", row[2]).strip())
+        if not 0 <= size <= _MAX_CONFIG_BYTES:
+            raise ConfigError(f"configuration size mismatch or bound exceeded: {name}")
+        content = _git(root, "cat-file", "blob", row[2])
+    except ConfigError:
+        raise
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        raise ConfigError(f"cannot read committed configuration: {name}") from exc
+    if len(content) != size:
+        raise ConfigError(f"configuration size mismatch or bound exceeded: {name}")
+    return content
+
+
 def configuration_identity(root: Path, sha: str, paths) -> dict[str, str]:
     """Bind configuration to tracked regular files and exact committed bytes."""
     root = root.resolve()
@@ -156,16 +174,14 @@ def configuration_identity(root: Path, sha: str, paths) -> dict[str, str]:
         for name in names:
             target = contained(root, relative(name))
             row = entries.get(name)
-            if (row is None or row[0] not in ("100644", "100755")
-                    or row[1] != "blob" or not target.is_file()):
+            if not target.is_file():
                 raise ConfigError(f"configuration is not a tracked regular file: {name}")
-            size = int(_git(root, "cat-file", "-s", row[2]).strip())
-            if not 0 <= size <= _MAX_CONFIG_BYTES or target.stat().st_size != size:
+            committed = read_configuration_blob(root, row, name)
+            if target.stat().st_size != len(committed):
                 raise ConfigError(f"configuration size mismatch or bound exceeded: {name}")
-            committed = _git(root, "cat-file", "blob", row[2])
             with target.open("rb") as stream:
                 actual = stream.read(_MAX_CONFIG_BYTES + 1)
-            if len(committed) != size or actual != committed:
+            if actual != committed:
                 raise ConfigError(f"configuration differs from committed source: {name}")
             identities[name] = hashlib.sha256(committed).hexdigest()
     except ConfigError:

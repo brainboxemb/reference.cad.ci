@@ -76,20 +76,36 @@ class RepositoryRoots:
 
 def load_roots(repo: Path) -> RepositoryRoots:
     config = mapping(repo / "ci.yml")
+    modules, output, declared = declared_layout(config)
+    contained(repo, modules)
+    contained(repo, output)
+    if not declared:
+        profile = (_validate_project(repo, PurePosixPath("."), "default", config)
+                   if "profile" in config else None)
+        return RepositoryRoots((ProjectRoot("default", PurePosixPath("."), profile),),
+                               modules, output, False)
+    projects = []
+    for name, path in declared:
+        target = contained(repo, path)
+        local = mapping(contained(repo, path / "ci.yml"))
+        if set(local) - {"schema", "profile", "roots", "dependencies", "execution"}:
+            raise ConfigError(f"repository policy must remain at repository root: {target}")
+        profile = _validate_project(repo, path, name, local)
+        projects.append(ProjectRoot(name, path, profile))
+    return RepositoryRoots(tuple(projects), modules, output, True)
+
+
+def declared_layout(config):
+    """Validate root declarations independently of their checkout location."""
     roots = config.get("roots")
     if not isinstance(roots, dict):
         raise ConfigError("roots must be a mapping")
     modules = relative(roots.get("modules", "modules"))
     output = relative(roots.get("output", "build"))
-    contained(repo, modules)
-    contained(repo, output)
     if overlaps(modules, output):
         raise ConfigError("shared modules and output roots overlap")
     if "projects" not in roots:
-        profile = (_validate_project(repo, PurePosixPath("."), "default", config)
-                   if "profile" in config else None)
-        return RepositoryRoots((ProjectRoot("default", PurePosixPath("."), profile),),
-                               modules, output, False)
+        return modules, output, ()
     declared = roots["projects"]
     if not isinstance(declared, dict) or not declared:
         raise ConfigError("roots.projects must be a non-empty mapping")
@@ -103,24 +119,28 @@ def load_roots(repo: Path) -> RepositoryRoots:
                 PurePosixPath("docs"), PurePosixPath("site"), PurePosixPath(".reference"),
                 PurePosixPath(".agents"))):
             raise ConfigError(f"project overlaps a shared root: {path}")
-        if any(overlaps(path, existing.path) for existing in projects):
+        if any(overlaps(path, existing) for _, existing in projects):
             raise ConfigError(f"overlapping project roots: {path}")
-        target = contained(repo, path)
-        local = mapping(contained(repo, path / "ci.yml"))
-        if set(local) - {"schema", "profile", "roots", "dependencies", "execution"}:
-            raise ConfigError(f"repository policy must remain at repository root: {target}")
-        profile = _validate_project(repo, path, name, local)
-        projects.append(ProjectRoot(name, path, profile))
-    return RepositoryRoots(tuple(sorted(projects, key=lambda p: p.id)), modules, output, True)
+        projects.append((name, path))
+    return modules, output, tuple(sorted(projects))
 
 
 def mapping(path: Path) -> dict:
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
         raise ConfigError(f"cannot load {path}: {exc}") from exc
+    return parse_mapping(text, path)
+
+
+def parse_mapping(text, label) -> dict:
+    """Parse schema-1 YAML configuration from a file or committed bytes."""
+    try:
+        data = yaml.safe_load(text)
+    except (yaml.YAMLError, UnicodeError) as exc:
+        raise ConfigError(f"cannot load {label}: {exc}") from exc
     if not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1:
-        raise ConfigError(f"invalid schema: {path}")
+        raise ConfigError(f"invalid schema: {label}")
     return data
 
 
