@@ -9,7 +9,7 @@ The [CI design](../../../docs/dhf/architecture/ci.md) defines the entrypoint, ex
 | [changes.py](../src/cad_reference_ci/changes.py) | Validate event and checkout identity; read complete changed paths |
 | [items.py](../src/cad_reference_ci/items.py) | Discover shared modules and select affected owners using watch and impact |
 | [module_checks.py](../src/cad_reference_ci/module_checks.py) | Plan affected module checks or run configured module tests |
-| [project_checks.py](../src/cad_reference_ci/project_checks.py) | Plan and run project-local host tests |
+| [project_checks.py](../src/cad_reference_ci/project_checks.py) | Plan required/requested host scope and run explicit project-local host tests |
 | [jobs.py](../src/cad_reference_ci/jobs.py) | Resolve explicit Jobs, schedule selected tasks and write receipts |
 | [runner.py](../src/cad_reference_ci/runner.py) | Install shared dependencies and invoke Python tests |
 

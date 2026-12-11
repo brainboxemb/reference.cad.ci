@@ -75,6 +75,17 @@ def resolve_hosted(root: Path, env, *, draft_feedback: bool = False) -> dict:
                    draft_feedback=draft_feedback)
 
 
+def validate_branch(root: Path, value: str) -> str:
+    """Validate a Git branch name without resolving a moving ref."""
+    if not isinstance(value, str) or not value or value.startswith("refs/"):
+        raise ConfigError("invalid event branch")
+    try:
+        _git(root, "check-ref-format", "refs/heads/" + value)
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        raise ConfigError("invalid event branch") from exc
+    return value
+
+
 def _pull_request(root, event, source_ref, result):
     row = _mapping(event.get("pull_request"))
     head, base = _mapping(row.get("head")), _mapping(row.get("base"))
@@ -93,8 +104,8 @@ def _pull_request(root, event, source_ref, result):
         action=action, draft=draft, source_sha=head_sha, target_sha=base_sha,
         source_repository_id=_positive_id(_mapping(head.get("repo")).get("id"),
                                          "head repository"),
-        source_branch=_branch(root, head.get("ref")),
-        target_branch=_branch(root, base.get("ref")),
+        source_branch=validate_branch(root, head.get("ref")),
+        target_branch=validate_branch(root, base.get("ref")),
     )
     checkout = result["checkout_sha"]
     if checkout == head_sha:
@@ -142,7 +153,7 @@ def _draft_comparison(root, event, evidence):
 def _branch_event(root, event, source_ref, result):
     if not isinstance(source_ref, str) or not source_ref.startswith("refs/heads/"):
         raise ConfigError("expected branch event ref")
-    branch = _branch(root, source_ref.removeprefix("refs/heads/"))
+    branch = validate_branch(root, source_ref.removeprefix("refs/heads/"))
     if result["checkout_sha"] != result["event_sha"]:
         raise ConfigError("checkout does not match event SHA")
     result["source_branch"] = branch
@@ -213,16 +224,6 @@ def _checkout(root):
         return _required_sha(_git(root, "rev-parse", "HEAD").decode().strip(), "checkout")
     except (OSError, UnicodeError, subprocess.CalledProcessError) as exc:
         raise ConfigError("cannot read exact Git checkout") from exc
-
-
-def _branch(root, value):
-    if not isinstance(value, str) or not value or value.startswith("refs/"):
-        raise ConfigError("invalid event branch")
-    try:
-        _git(root, "check-ref-format", "refs/heads/" + value)
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-        raise ConfigError("invalid event branch") from exc
-    return value
 
 
 def _mapping(value):

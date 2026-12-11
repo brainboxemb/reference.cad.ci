@@ -32,7 +32,14 @@ flowchart TD
 
 The consumer's required-scope policy determines whether a matching request narrows Draft feedback, adds work or selects the approved experimental owner. Required acceptance cannot be weakened by build.yml. Ready/permanent scope is not a universal profile: see the consumer-specific cases in the [functional requirements](../specifications/ci.md). Docs-only classification is based on actual affected paths and existing approved policy; unknown executable impact must not be classified as docs only. Actual selection reasons are written by CI, not reconstructed by a report.
 
-The current fixture host-check planner uses build.yml tasks to select configured host checks. This is not yet a durable required-scope policy for hosted CI: the minimal fixture deliberately requests explicit Jobs rather than ordinary host tests. Before connecting normal hosted execution, specify which host checks are required independently of a focused request and how that policy is represented using existing product configuration. Do not hard-code fixture names or assume every configured tests directory is an ordinary required host check.
+For the initial Python host-check fixtures, the existing project execution mapping explicitly distinguishes required ordinary host checks from explicit Jobs and other product work:
+
+```yaml
+execution:
+  host_tests: true
+```
+
+The [required host-check planner](ci.md#required-host-check-scope) requires an explicit boolean for every product owner. A matching build.yml branch may add an enabled ordinary host check but cannot remove required work; an unbound or stale request is only recorded. The existing explicit host-check planner continues to use build.yml tasks for compatibility. Neither planner defines a general CAD or Rust policy. The hosted event-to-scope decision must be specified before enabling execution.
 
 ## Candidate compact configuration
 

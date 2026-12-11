@@ -42,6 +42,12 @@ def run_job(root, project, job_id, request, output):
     return {"plan": plan, "plan_seconds": plan_seconds, **result}
 
 
+def plan_host_checks(root, *, branch, scope, changed=None):
+    """Resolve required and requested ordinary host checks without execution."""
+    return project_checks.resolve_required_plan(Path(root), branch=branch,
+                                               scope=scope, changed=changed)
+
+
 def plan_modules(root, changed=None):
     """Resolve shared-module ownership without running tests."""
     return module_checks.resolve_plan(Path(root).resolve(), changed)

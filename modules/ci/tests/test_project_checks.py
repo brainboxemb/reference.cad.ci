@@ -8,7 +8,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from cad_reference_ci.ci import run_projects
+from cad_reference_ci.ci import plan_host_checks, run_projects
 from cad_reference_ci.project_checks import plan, resolve_plan, run
 from cad_reference_ci.roots import ConfigError
 
@@ -156,6 +156,48 @@ class ProjectChecks(unittest.TestCase):
         self.assertEqual("passed", record["status"])
         self.assertEqual(self.git("rev-parse", "HEAD").strip(), record["source_sha"])
         self.assertFalse((root / "build/test/default").exists())
+
+    def test_required_scope_is_independent_of_requested_tasks(self):
+        self._declare_required_checks()
+        (self.repo / "tool/build.yml").write_text(
+            "schema: 1\nbranch: issue/work\ntasks: [build]\n")
+        result = plan_host_checks(self.repo, branch="issue/work", scope="full", changed=[])
+        self.assertEqual([{"project": "lib"}, {"project": "tool"}], result["include"])
+        tool = next(row for row in result["decisions"] if row["project"] == "tool")
+        self.assertEqual({
+            "project": "tool", "host_tests": True, "affected": False,
+            "impact_reason": "ROOT_UNCHANGED", "request_branch": "issue/work",
+            "requested_tasks": ["build"], "request_status": "MATCHED_REQUEST",
+            "required": True, "requested_host_test": False,
+            "selected": True, "reason": "REQUIRED_FULL_SCOPE",
+        }, tool)
+
+    def test_required_scope_validates_all_enabled_owners(self):
+        self._declare_required_checks()
+        (self.repo / "tool/tests/test_fixture.py").unlink()
+        with self.assertRaisesRegex(ConfigError, "configured host tests or source missing: tool"):
+            plan_host_checks(self.repo, branch="issue/work", scope="affected",
+                             changed=["lib/src/fixture.py"])
+
+    def test_invalid_required_scope_and_declarations_rejected(self):
+        with self.assertRaisesRegex(ConfigError, "explicit host_tests declaration required"):
+            plan_host_checks(self.repo, branch="issue/work", scope="full")
+        self._declare_required_checks()
+        for kwargs in ({"scope": "unknown"}, {"branch": "../invalid"},
+                       {"changed": "lib/src/fixture.py"}, {"changed": ["../outside.py"]}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ConfigError):
+                plan_host_checks(self.repo, **({"branch": "issue/work", "scope": "full"} | kwargs))
+        (self.repo / "lib/build.yml").write_text("schema: 1\nbranch: null\ntasks: [test]\n")
+        with self.assertRaises(ConfigError):
+            plan_host_checks(self.repo, branch="issue/work", scope="full")
+        (self.repo / "lib/build.yml").write_text("schema: 1\ntasks: [test, test]\n")
+        with self.assertRaisesRegex(ConfigError, "duplicate requested tasks"):
+            plan_host_checks(self.repo, branch="issue/work", scope="full")
+
+    def _declare_required_checks(self):
+        for name, enabled in (("lib", "true"), ("tool", "true"), ("cad", "false")):
+            with (self.repo / name / "ci.yml").open("a") as stream:
+                stream.write(f"execution:\n  host_tests: {enabled}\n")
 
     def git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True)

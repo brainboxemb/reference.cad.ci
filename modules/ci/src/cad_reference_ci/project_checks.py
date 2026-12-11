@@ -9,7 +9,61 @@ import sys
 from time import perf_counter
 
 from .roots import ConfigError, _SCOPE, contained, load_roots, mapping, relative
-from . import runner
+from . import changes, runner
+
+
+def resolve_required_plan(repo: Path, *, branch: str, scope: str, changed=None) -> dict:
+    """Resolve ordinary host checks without allowing a request to weaken scope."""
+    repo = repo.resolve()
+    if scope not in ("full", "affected"):
+        raise ConfigError("unknown required host-check scope")
+    branch = changes.validate_branch(repo, branch)
+    if changed is not None and not isinstance(changed, (list, tuple)):
+        raise ConfigError("expected changed path inventory")
+    paths = None if changed is None else list(changed)
+    roots = load_roots(repo)
+    affected, reasons = roots.selection(paths)
+    affected_ids = {project.id for project in affected}
+    selected, decisions = [], []
+    for project in roots.projects:
+        root = contained(repo, project.path)
+        config = mapping(root / "ci.yml")
+        build = mapping(root / "build.yml")
+        execution = config.get("execution")
+        if (project.profile is None or not isinstance(execution, dict)
+                or type(execution.get("host_tests")) is not bool):
+            raise ConfigError(f"explicit host_tests declaration required: {project.id}")
+        enabled = execution["host_tests"]
+        if enabled:
+            _host_owner(repo, project, config)
+        request_branch = build.get("branch")
+        if "branch" in build:
+            request_branch = changes.validate_branch(repo, request_branch)
+        request_status = ("UNBOUND_REQUEST" if request_branch is None else
+                          "MATCHED_REQUEST" if request_branch == branch else
+                          "STALE_REQUEST")
+        tasks = build["tasks"]
+        if len(set(tasks)) != len(tasks):
+            raise ConfigError(f"duplicate requested tasks: {project.id}")
+        impacted = project.id in affected_ids
+        required = enabled and (scope == "full" or impacted)
+        requested = enabled and request_status == "MATCHED_REQUEST" and "test" in tasks
+        effective = required or requested
+        reason = ("HOST_TESTS_DISABLED" if not enabled else
+                  "REQUIRED_FULL_SCOPE" if required and scope == "full" else
+                  "REQUIRED_AFFECTED_SCOPE" if required else
+                  "ADDITIONAL_MATCHED_REQUEST" if requested else "NOT_REQUIRED_OR_REQUESTED")
+        if effective:
+            selected.append({"project": project.id})
+        decisions.append({
+            "project": project.id, "host_tests": enabled, "affected": impacted,
+            "impact_reason": reasons[project.id], "request_branch": request_branch,
+            "requested_tasks": tasks, "request_status": request_status,
+            "required": required, "requested_host_test": requested,
+            "selected": effective, "reason": reason,
+        })
+    return {"scope": scope, "branch": branch, "changed_paths": paths,
+            "include": selected, "decisions": decisions}
 
 
 def run_selected(repo: Path, scope: str, evidence_path: Path, changed=None):
@@ -148,12 +202,20 @@ def _host_check(repo, project):
         return None, "HOST_TEST_TASK_NOT_SELECTED", effective
     if "tests" not in config["roots"]:
         return None, "HOST_TESTS_NOT_CONFIGURED", effective
+    return _host_owner(repo, project, config), "HOST_TESTS_SELECTED", effective
+
+
+def _host_owner(repo, project, config):
+    """Validate and resolve the ordinary Python host-test source and tests."""
+    root = contained(repo, project.path)
+    if "tests" not in config["roots"]:
+        raise ConfigError(f"configured host tests or source missing: {project.id}")
     tests = contained(repo, project.path / relative(config["roots"]["tests"]))
     source = (contained(repo, project.path / relative(config["roots"]["source"]))
               if "source" in config["roots"] else root)
     if not tests.is_dir() or not source.is_dir() or not any(tests.rglob("test*.py")):
         raise ConfigError(f"configured host tests or source missing: {project.id}")
-    return (root, source, tests), "HOST_TESTS_SELECTED", effective
+    return root, source, tests
 
 
 def _host_tests(repo, project):

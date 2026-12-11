@@ -69,6 +69,22 @@ Use the existing module-local `ci.yml`: a module watches its own directory and a
 
 For a mixture of paths use the union; unowned changes take precedence over full-impact expansion, then direct ownership over explicit watch for the same module. Results retain deterministic discovery order. The existing `module_checks.plan(repo)` still provides the full matrix and `run_modules` still executes all modules by default. This is a selection primitive, not hosted event authorization. Product scope and dependency expansion remain separate; do not use this primitive to skip mandatory acceptance or treat documentation as inert without product policy.
 
+## Required host-check scope
+
+The read-only `cad_reference_ci.ci.plan_host_checks(root, *, branch, scope, changed=None)` resolves required and explicitly requested ordinary Python host checks. This is the initial consumer fixture policy, not the general policy for CAD or Rust. The caller must supply the already authorized source branch and scope (`full` or `affected`); this interface does not authorize an event or choose its scope.
+
+Each product's existing ci.yml execution mapping declares `host_tests: true` for required ordinary host tests or `host_tests: false` for an owner without ordinary host tests (including explicit-Job-only and CAD-only owners). This is an explicit boolean, not a task inventory. The new planner rejects a missing declaration, a non-boolean value, or missing configured tests for an enabled owner. Existing explicit host-check and Job entrypoints retain their previous behavior and evidence formats.
+
+| Input | Effective ordinary host checks |
+| --- | --- |
+| Full scope | Every enabled owner, regardless of build.yml or changed paths |
+| Affected scope | Every enabled affected owner; unavailable/shared paths conservatively select all affected owners |
+| Matching build.yml branch and requested test | May add an enabled owner outside affected scope; cannot remove a required owner |
+| Unbound or different build.yml branch | Record request but do not use it to expand scope |
+| Owner with host_tests false | No ordinary host check; its product-specific tasks remain outside this planner |
+
+Return the scope, branch, original changed paths, selected IDs, and a decision per owner containing the durable declaration, impact decision, requested tasks and branch, request status, required/effective booleans and selection reason. Validate configured enabled host-test paths even for excluded owners. No installation, product process, output write or acceptance claim. Do not reuse the existing host-plan evidence schema for this different scope. The existing `--projects` action is unchanged until hosted execution and plan binding are verified.
+
 ## Project host tests
 
 The entrypoint `python -m cad_reference_ci.ci --projects --scope test --evidence host-plan.json` runs the configured project host tests on one runner. The caller may supply `--changed` with repository-relative changed paths; without it, select all configured projects. The existing project planner selects work from the project roots and build.yml files, writes its plan before execution, and records the reason for each selection. Only selected projects run. A single-root consumer with an explicit profile uses the same planner, with project ID `default`; it does not read a parent ci.yml. A root without a profile retains legacy behavior and is not selected for product host tests.
