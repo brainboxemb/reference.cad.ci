@@ -6,10 +6,14 @@ from heapq import heappop, heappush
 from .roots import ConfigError
 
 
-def prerequisite_order(needs, selected):
-    """Expand selected IDs upstream, returning a stable prerequisite-first order."""
+def prerequisite_order(needs, selected, *, requested_order=False):
+    """Expand upstream, using declaration or explicit request priority."""
     graph, ordered = _validate(needs)
     included = _selection(graph, selected)
+    if type(requested_order) is not bool:
+        raise ConfigError("invalid prerequisite ordering request")
+    if requested_order:
+        return _requested_order(graph, selected)
     pending = list(included)
     while pending:
         for dependency in graph[pending.pop()]:
@@ -66,3 +70,22 @@ def _selection(graph, selected):
             or len(set(selected)) != len(selected)):
         raise ConfigError("invalid or unknown dependency selection")
     return set(selected)
+
+
+def _requested_order(graph, selected):
+    """Preserve the Rust controllers' prerequisite-first request traversal."""
+    completed = set()
+    ordered = []
+    for name in selected:
+        pending = [(name, False)]
+        while pending:
+            item, expanded = pending.pop()
+            if item in completed:
+                continue
+            if expanded:
+                completed.add(item)
+                ordered.append(item)
+            else:
+                pending.append((item, True))
+                pending.extend((required, False) for required in reversed(graph[item]))
+    return tuple(ordered)

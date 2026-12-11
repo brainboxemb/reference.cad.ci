@@ -75,3 +75,22 @@ class ProfileSelectionTests(unittest.TestCase):
                 profiles.dispatch_profile(self.config, "all", "windows-latest")
             self.assertEqual("all", profiles.dispatch_profile(
                 self.config, "all", "ubuntu-latest"))
+
+
+    def test_action_selection_preserves_requested_and_prerequisite_order(self):
+        config = copy.deepcopy(self.config)
+        config["actions"] = {
+            "first": {"needs": []}, "second": {"needs": []},
+            "local": {"needs": ["first"]}, "remote": {"needs": ["second", "first"]},
+        }
+        config["profiles"]["fast"]["actions"] = ["remote", "local"]
+        self.assertEqual(["second", "first", "remote", "local"],
+                         profiles.profile_actions(config, "fast"))
+        for bad in (["missing"], ["local", "local"], "local"):
+            config["profiles"]["fast"]["actions"] = bad
+            with self.subTest(bad=bad), self.assertRaises(ConfigError):
+                profiles.profile_actions(config, "fast")
+        config["profiles"]["fast"]["actions"] = ["local"]
+        config["actions"]["remote"]["needs"] = ["unknown"]
+        with self.assertRaises(ConfigError):
+            profiles.profile_actions(config, "fast")

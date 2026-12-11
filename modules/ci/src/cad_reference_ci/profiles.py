@@ -2,6 +2,7 @@
 
 import platform
 
+from .dependencies import prerequisite_order
 from .roots import ConfigError
 
 
@@ -58,6 +59,16 @@ def dispatch_profile(config, requested="", target=""):
             if selected in _platforms(parent) and _secondary(config, parent) == name:
                 return name
     raise ConfigError(f"Profile {name} does not support {selected}")
+
+
+def profile_actions(config, profile):
+    """Resolve the selected product action list in existing request order."""
+    selected = _profile(config, profile).get("actions")
+    actions = config.get("actions")
+    if not isinstance(actions, dict) or not all(isinstance(spec, dict) for spec in actions.values()):
+        raise ConfigError("invalid action declarations")
+    needs = {name: spec.get("needs") for name, spec in actions.items()}
+    return list(prerequisite_order(needs, selected, requested_order=True))
 
 
 def _profile(config, name):
