@@ -139,9 +139,20 @@ For the first independent planning implementation, prioritize P01–P12 and P22 
 
 ## 6. Initial implementation scope
 
-The reference already has local module tests, project host-test selection and explicit test Jobs with mock and real-process verification. These are building blocks, not proof of the complete requirements above.
+The initial common planning slice is implemented for isolated host-test fixtures, not for the five production consumers. The [CI architecture](../architecture/ci.md) defines the implemented interfaces. The independent [minimal Test Plan](https://github.com/brainboxemb/reference.cad.ci.test/blob/9d64e9765cba897f333031b7b12faf210fd262a7/fixtures/minimal/test/TEST_PLAN.md) defines the cases below and links the explicit Job scenarios. The independent acceptance run [48752084803](https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48752084803) tested reference revision `056296567c40ab76538ab5ca7526fc4e84b83887`. This is evidence for the fixture behavior only, not product qualification.
 
-Before expanding the runner, review the concrete CI-01 through CI-05 behavior and the candidate acceptance cases in section 5 with the owner, then add the agreed independent Scenarios to the acceptance Test Plan. Then address prerequisite scheduling and product-specific interfaces (CI-06 through CI-12), followed by authorized publication and integration checks. Keep the existing fast local baseline. Do not implement CAD or Rust adapters, new cache schemes, new branch policies or new publication permissions solely because they appear in this inventory.
+| Requirement | Verified common fixture behavior | Remaining before product adoption |
+| --- | --- | --- |
+| CI-01 | Exact checkout/event identity, reference-local and integrated branch routes, rejection before product setup (P01–P03). | Validate the actual hosted consumer workflow and preserve each consumer's approved route policy. |
+| CI-02 | Required ordinary host scope independent of branch-matched additions; stale requests cannot remove required checks. Draft affected and Ready/permanent full under the fixture policy. | Product-specific required/feedback scope and trusted authorization of durable policy changes (P05–P07, P15–P19). |
+| CI-03 | Complete comparison, optional separate Draft incremental comparison, both rename paths, deletion and unavailable evidence (source-evidence portions of P04, P09, P10). | Consumer-owned classification, including actual documentation-only exclusions (P08, P09, P10, P20). |
+| CI-04 | Single/multi-root impact, overlap/containment checks, explicit watches and separation of module tests from product tests (P11–P12). | Product model/dependency ownership and downstream impact (P13–P14, P21). |
+| CI-05 | Host-test inventory and explicit Job test selection with invalid selections rejected. | Actual CBPF, catalog and Rust/Remote task inventories and required scope; product-specific parts of P05–P07 and P13–P22. |
+| CI-08 | Read-only deterministic consumer plan with exact tracked configuration hashes and independently recomputed verification. | Bind actual execution to that plan, including dependencies, environment and task outcomes. |
+
+The initial fixture policy deliberately does not prescribe universal Ready/full behavior or a universal documentation classifier. Do not equate exact candidate configuration with authorization to weaken durable required scope: a changed ci.yml, module inventory or execution declaration is still candidate-controlled. Define the trusted policy/approval boundary and prove rejection of unauthorized reductions before the integrated plan controls acceptance execution. Keep the existing explicit Job and host-check actions available.
+
+Next, bind execution to the verified plan in an isolated consumer, with real failure/exclusion outcomes and a separate hosted completion/cancellation check. Address prerequisite scheduling and product-specific interfaces (CI-06 through CI-12) before adoption, followed by authorized publication and integration checks. Keep the existing fast local baseline; do not introduce new registries, cache schemes, product policies or publication permissions solely because they appear in this inventory.
 
 ## 7. Open decisions
 
