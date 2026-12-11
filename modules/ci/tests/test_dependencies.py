@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from cad_reference_ci import consumer_checks, jobs, runner
 
-from cad_reference_ci.dependencies import dependent_order, prerequisite_order
+from cad_reference_ci.dependencies import affected_selection, dependent_order, prerequisite_order
 from cad_reference_ci.roots import ConfigError
 
 
@@ -24,9 +24,44 @@ class DependencyTests(unittest.TestCase):
         self.assertEqual(("first", "last", "final"), dependent_order(graph, ["first"]))
         self.assertEqual(("other", "final"), dependent_order(graph, ["other"]))
 
+    def test_affected_selection_preserves_direct_and_propagated_scope(self):
+        graph = {"leaf": ["middle"], "local": [], "middle": ["base"], "base": []}
+        self.assertEqual(("local", "base"), affected_selection(
+            graph, ["base", "local"], propagate=[]))
+        self.assertEqual(("leaf", "local", "middle", "base"), affected_selection(
+            graph, ["local", "base"], propagate=["base"]))
+        self.assertEqual(("leaf", "middle", "base"), affected_selection(graph, ["base"]))
+        self.assertEqual(("base", "middle", "leaf"), prerequisite_order(graph, ["leaf"]))
+
+    def test_disabled_nodes_are_not_added_or_used_as_implicit_impact_bridges(self):
+        graph = {"base": [], "disabled": ["base"], "leaf": ["disabled"], "other": ["base"]}
+        enabled = ["base", "leaf", "other"]
+        self.assertEqual(("base", "other"), affected_selection(
+            graph, ["base"], enabled=enabled))
+        self.assertEqual(("base", "disabled", "other"), affected_selection(
+            graph, ["base", "disabled"], propagate=["base"], enabled=enabled))
+        self.assertEqual(("disabled", "leaf"), affected_selection(
+            graph, ["disabled"], enabled=enabled))
+        self.assertEqual(("disabled",), affected_selection(
+            graph, ["disabled"], propagate=[], enabled=enabled))
+
+    def test_affected_selection_rejects_invalid_owner_inputs(self):
+        graph = {"a": [], "b": ["a"]}
+        for options in ({"propagate": ["b"]}, {"propagate": ["a", "a"]},
+                        {"propagate": ["missing"]}, {"enabled": "a"},
+                        {"enabled": ["missing"]}, {"enabled": ["b", "b"]}):
+            with self.subTest(options=options), self.assertRaises(ConfigError):
+                affected_selection(graph, ["a"], **options)
+        with self.assertRaises(ConfigError):
+            affected_selection({"a": [], "b": ["missing"]}, ["a"], enabled=["a"])
+        with self.assertRaises(ConfigError):
+            affected_selection({"a": [], "b": ["b"]}, [], enabled=["a"])
+
     def test_empty_selection_and_empty_graph(self):
         self.assertEqual((), prerequisite_order({}, []))
         self.assertEqual((), dependent_order({}, []))
+        self.assertEqual((), affected_selection({}, []))
+        self.assertEqual((), affected_selection({"a": []}, [], enabled=[]))
         self.assertEqual((), prerequisite_order({"a": []}, []))
         self.assertEqual((), dependent_order({"a": []}, []))
 

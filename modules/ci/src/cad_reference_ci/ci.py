@@ -103,11 +103,13 @@ def review_consumer_policy(root, plan, event_name, event, *, event_sha,
 
 
 def plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref,
-                 draft_feedback=False, change_entries=False):
+                 draft_feedback=False, change_entries=False,
+                 regular_first_parent=False):
     """Read exact event and changed-path evidence without executing product work."""
     return changes.resolve(Path(root), event_name, event, event_sha=event_sha,
                            repository_id=repository_id, source_ref=source_ref,
-                           draft_feedback=draft_feedback, change_entries=change_entries)
+                           draft_feedback=draft_feedback, change_entries=change_entries,
+                           regular_first_parent=regular_first_parent)
 
 
 def run_job(root, project, job_id, request, output):
@@ -177,6 +179,8 @@ def main():
                         help="Also compare the previous head of a draft PR")
     parser.add_argument("--change-entries", action="store_true",
                         help="Include Git change status and file modes")
+    parser.add_argument("--regular-first-parent", action="store_true",
+                        help="Report strict first-parent regular change eligibility")
     parser.add_argument("--scope", choices=["main", "test", "dev", "exp"])
     parser.add_argument("--changed", nargs="*", default=None)
     parser.add_argument("--evidence", type=Path)
@@ -191,6 +195,8 @@ def main():
         parser.error("--draft-feedback requires --plan-changes")
     if args.change_entries and not args.plan_changes:
         parser.error("--change-entries requires --plan-changes")
+    if args.regular_first_parent and not (args.plan_changes and args.change_entries):
+        parser.error("--regular-first-parent requires --plan-changes and --change-entries")
     if args.plan_changes or args.plan_consumer:
         forbidden = (args.project, args.id, args.request, *project_fields)
         if (any(value is not None for value in forbidden)
@@ -205,7 +211,8 @@ def main():
             else:
                 result = changes.resolve_hosted(args.root, os.environ,
                                                 draft_feedback=args.draft_feedback,
-                                                change_entries=args.change_entries)
+                                                change_entries=args.change_entries,
+                                                regular_first_parent=args.regular_first_parent)
         except ConfigError as exc:
             parser.error(str(exc))
         print(json.dumps(result, indent=2))
