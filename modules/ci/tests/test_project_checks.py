@@ -6,7 +6,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
+from cad_reference_ci.ci import run_projects
 from cad_reference_ci.project_checks import plan, resolve_plan, run
 from cad_reference_ci.roots import ConfigError
 
@@ -110,3 +112,34 @@ class ProjectChecks(unittest.TestCase):
                 self.assertEqual(reason, evidence["decisions"][0]["reason"])
                 self.assertEqual({"subject": "project:cad:host-tests", "selected": False,
                                   "reason": "HOST_TESTS_NOT_CONFIGURED"}, evidence["decisions"][1])
+
+    def test_batch_continues_after_process_failure(self):
+        for index, failure in enumerate((subprocess.CalledProcessError(1, ["python"]),
+                                         FileNotFoundError("python"))):
+            with self.subTest(failure=type(failure).__name__), \
+                    patch("cad_reference_ci.runner.execute_python_tests", autospec=True,
+                          side_effect=[failure, None]) as process:
+                evidence = self.repo / f"host-plan-{index}.json"
+                result = run_projects(self.repo, "test", evidence)
+                self.assertEqual({"selected": ["lib", "tool"], "failed": ["lib"]}, result)
+                self.assertEqual(["lib", "tool"], [call.kwargs["cwd"].name
+                                                  for call in process.call_args_list])
+                self.assertEqual(["cad"], json.loads(evidence.read_text())["plan"]["without_host_tests"])
+                for project, status in (("lib", "failed"), ("tool", "passed")):
+                    record = json.loads((self.repo / "build/test" / project / "host-tests.json").read_text())
+                    self.assertEqual(status, record["status"])
+                    self.assertEqual(self.git("rev-parse", "HEAD").strip(), record["source_sha"])
+
+    def test_empty_selection_starts_no_process(self):
+        with patch("cad_reference_ci.runner.execute_python_tests", autospec=True) as process:
+            result = run_projects(self.repo, "test", self.repo / "plan.json", [])
+        self.assertEqual({"selected": [], "failed": []}, result)
+        process.assert_not_called()
+        self.assertFalse((self.repo / "build").exists())
+
+    def test_dirty_configuration_aborts_before_execution(self):
+        (self.repo / "ci.yml").write_text((self.repo / "ci.yml").read_text() + "# dirty\n")
+        with patch("cad_reference_ci.runner.execute_python_tests", autospec=True) as process:
+            with self.assertRaisesRegex(ConfigError, "configuration has uncommitted changes"):
+                run_projects(self.repo, "test", self.repo / "plan.json")
+        process.assert_not_called()

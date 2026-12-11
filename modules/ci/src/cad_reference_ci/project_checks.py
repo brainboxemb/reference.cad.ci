@@ -5,10 +5,11 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 from time import perf_counter
 
-from .roots import ConfigError, contained, load_roots, mapping, relative
-from .runner import execute_python_tests
+from .roots import ConfigError, _SCOPE, contained, load_roots, mapping, relative
+from . import runner
 
 
 def _host_check(repo, project):
@@ -37,13 +38,17 @@ def _host_tests(repo, project):
 
 
 def resolve_plan(repo: Path, changed=None):
-    """Emit the matrix and its actual decisions from the same execution path."""
+    """Return the host-test plan and its selection evidence."""
+    result, evidence, _ = _resolve_plan(repo, load_roots(repo), changed)
+    return result, evidence
+
+
+def _resolve_plan(repo, roots, changed):
     started = perf_counter()
     changed = None if changed is None else tuple(changed)
-    roots = load_roots(repo)
     selected, reasons = roots.selection(changed)
     chosen = {p.id for p in selected}
-    checks, absent, decisions, effective = [], [], [], []
+    checks, absent, decisions, effective, owners = [], [], [], [], []
     for project in roots.projects:
         root_selected = project.id in chosen
         decisions.append({"subject": f"project:{project.id}", "selected": root_selected,
@@ -59,6 +64,7 @@ def resolve_plan(repo: Path, changed=None):
             absent.append(project.id)
         else:
             checks.append({"project": project.id})
+            owners.append((project, owner))
     result = {"include": checks, "without_host_tests": absent}
     evidence = {
         "schema": 1, "kind": "host-check-plan", "owner": "ci",
@@ -75,7 +81,7 @@ def resolve_plan(repo: Path, changed=None):
             separators=(",", ":")).encode()).hexdigest(),
         "elapsed_seconds": perf_counter() - started,
     }
-    return result, evidence
+    return result, evidence, owners
 
 
 def plan(repo: Path, changed=None) -> dict:
@@ -91,40 +97,91 @@ def _require_clean_product(repo: Path, project) -> None:
         raise ConfigError(f"product root has uncommitted changes: {project.id}")
 
 
+def run_selected(repo: Path, scope: str, evidence_path: Path, changed=None):
+    """Run the selected host tests on one checkout and retain the plan."""
+    repo = repo.resolve()
+    if scope not in _SCOPE:
+        raise ConfigError("unknown output scope")
+    sha = _source_sha(repo)
+    roots = load_roots(repo)
+    plan, evidence, owners = _resolve_plan(repo, roots, changed)
+    _require_source(repo, sha)
+    for project, _ in owners:
+        _require_clean_product(repo, project)
+    write_plan(evidence_path, evidence, sha)
+    failed = []
+    for project, owner in owners:
+        _, error = _run_host(repo, roots, scope, project, owner, sha)
+        if error is not None:
+            print(f"Project {project.id} failed: {error}", file=sys.stderr, flush=True)
+            failed.append(project.id)
+    return {"selected": [row["project"] for row in plan["include"]], "failed": failed}
+
+
 def run(repo: Path, scope: str, project_id: str) -> Path:
+    """Run one project; retain the existing failure-raising interface."""
     repo = repo.resolve()
     roots = load_roots(repo)
-    projects = {p.id: p for p in roots.projects}
-    if project_id not in projects:
+    project = next((p for p in roots.projects if p.id == project_id), None)
+    if project is None:
         raise ConfigError(f"unknown project: {project_id}")
-    project = projects[project_id]
     owner = _host_tests(repo, project)
     if owner is None:
         raise ConfigError(f"no configured host tests: {project_id}")
-    root, source, tests = owner
-    _require_clean_product(repo, project)
-    output = contained(repo, roots.output_path(scope, project_id) / "host-tests.json")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    # This is local candidate evidence only. Never publish from this entrypoint.
-    sha = subprocess.check_output(
+    output, error = _run_host(repo, roots, scope, project, owner, _source_sha(repo))
+    if error is not None:
+        raise error
+    return output
+
+
+def _source_sha(repo):
+    return subprocess.check_output(
         ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+
+
+def _require_source(repo, sha):
+    if _source_sha(repo) != sha:
+        raise ConfigError("source revision changed during host checks")
+    dirty = subprocess.check_output(
+        ["git", "-C", str(repo), "status", "--porcelain=v1", "--", "ci.yml"], text=True)
+    if dirty:
+        raise ConfigError("repository configuration has uncommitted changes")
+
+
+def _run_host(repo, roots, scope, project, owner, sha):
+    """Handle only process failures; configuration and evidence errors propagate."""
+    root, source, tests = owner
+    _require_source(repo, sha)
+    _require_clean_product(repo, project)
+    output = contained(repo, roots.output_path(scope, project.id) / "host-tests.json")
+    output.parent.mkdir(parents=True, exist_ok=True)
     started = perf_counter()
-    status = "failed"
+    status, error = "failed", None
     try:
-        execute_python_tests(source, tests, cwd=root)
+        try:
+            runner.execute_python_tests(source, tests, cwd=root)
+        except (subprocess.CalledProcessError, OSError) as exc:
+            error = exc
         _require_clean_product(repo, project)
-        current = subprocess.check_output(
-            ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
-        if current != sha:
-            raise ConfigError("source revision changed during host checks")
-        status = "passed"
+        _require_source(repo, sha)
+        if error is None:
+            status = "passed"
     finally:
         output.write_text(json.dumps({
-            "schema": 1, "source_sha": sha, "scope": scope, "project": project_id,
+            "schema": 1, "source_sha": sha, "scope": scope, "project": project.id,
             "profile": project.profile, "check": "host-tests", "status": status,
             "elapsed_seconds": perf_counter() - started,
         }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return output
+    return output, error
+
+
+def write_plan(path, evidence, sha):
+    """Retain the existing host-plan schema for both entrypoints."""
+    record = dict(evidence, source_sha=sha, source_identity_basis="producer-checkout")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(record, stream, indent=2, sort_keys=True)
+        stream.write("\n")
 
 
 def main():
@@ -142,13 +199,7 @@ def main():
     if args.command == "plan":
         result, evidence = resolve_plan(args.repository, args.changed)
         if args.evidence:
-            evidence["source_sha"] = subprocess.check_output(
-                ["git", "-C", str(args.repository), "rev-parse", "HEAD"], text=True).strip()
-            evidence["source_identity_basis"] = "producer-checkout"
-            args.evidence.parent.mkdir(parents=True, exist_ok=True)
-            with args.evidence.open("x", encoding="utf-8") as stream:
-                json.dump(evidence, stream, indent=2, sort_keys=True)
-                stream.write("\n")
+            write_plan(args.evidence, evidence, _source_sha(args.repository))
         print(json.dumps(result, indent=2))
         if args.github_output:
             matrix = {"include": result["include"]}

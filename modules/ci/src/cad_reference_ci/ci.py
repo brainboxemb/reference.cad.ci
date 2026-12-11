@@ -1,11 +1,11 @@
-"""Top-level entrypoint for an explicit consumer CI Job."""
+"""Top-level entrypoint for consumer CI."""
 
 import argparse
 import json
 from pathlib import Path
 from time import perf_counter
 
-from . import jobs, module_checks
+from . import jobs, module_checks, project_checks
 from .roots import ConfigError
 
 
@@ -38,21 +38,40 @@ def run_modules(root):
     module_checks.run(Path(root).resolve())
 
 
+def run_projects(root, scope, evidence, changed=None):
+    """Run the selected project host tests through the existing planner."""
+    return project_checks.run_selected(Path(root).resolve(), scope, Path(evidence), changed)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--modules", action="store_true", help="Run all configured shared-module tests")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--modules", action="store_true", help="Run all configured shared-module tests")
+    actions.add_argument("--projects", action="store_true", help="Run selected project host tests")
+    parser.add_argument("--scope", choices=["main", "test", "dev", "exp"])
+    parser.add_argument("--changed", nargs="*", default=None)
+    parser.add_argument("--evidence", type=Path)
     parser.add_argument("--project")
     parser.add_argument("--id")
     parser.add_argument("--request", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     fields = (args.project, args.id, args.request, args.output)
+    project_fields = (args.scope, args.changed, args.evidence)
     if args.modules:
-        if any(value is not None for value in fields):
-            parser.error("--modules cannot be combined with Job options")
+        if any(value is not None for value in (*fields, *project_fields)):
+            parser.error("--modules cannot be combined with Job or project options")
         run_modules(args.root)
         return 0
+    if args.projects:
+        if any(value is not None for value in fields) or args.scope is None or args.evidence is None:
+            parser.error("--projects requires --scope and --evidence, without Job options")
+        result = run_projects(args.root, args.scope, args.evidence, args.changed)
+        print(json.dumps(result, indent=2))
+        return int(bool(result["failed"]))
+    if any(value is not None for value in project_fields):
+        parser.error("project options require --projects")
     if any(value is None for value in fields):
         parser.error("Job execution requires --project, --id, --request and --output")
     request = json.loads(args.request.read_text(encoding="utf-8"))
