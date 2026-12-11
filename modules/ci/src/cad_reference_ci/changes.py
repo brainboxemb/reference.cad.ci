@@ -75,6 +75,19 @@ def resolve_hosted(root: Path, env, *, draft_feedback: bool = False) -> dict:
                    draft_feedback=draft_feedback)
 
 
+def require_clean_checkout(root: Path, sha: str) -> None:
+    """Reject changed identity or a dirty worktree for composed planning."""
+    root = root.resolve()
+    try:
+        if _checkout(root) != sha:
+            raise ConfigError("checkout changed during consumer planning")
+        if _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all",
+                "--ignore-submodules=none"):
+            raise ConfigError("consumer planning requires a clean checkout")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ConfigError("cannot verify consumer checkout") from exc
+
+
 def validate_branch(root: Path, value: str) -> str:
     """Validate a Git branch name without resolving a moving ref."""
     if not isinstance(value, str) or not value or value.startswith("refs/"):

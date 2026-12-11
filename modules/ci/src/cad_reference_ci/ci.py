@@ -7,7 +7,15 @@ from pathlib import Path
 from time import perf_counter
 
 from . import changes, jobs, module_checks, project_checks
-from .roots import ConfigError
+from .roots import ConfigError, contained, mapping
+
+
+def plan_consumer(root, event_name, event, *, event_sha, repository_id, source_ref):
+    """Compose the initial integrated fixture plan without executing it."""
+    root = Path(root).resolve()
+    evidence = plan_changes(root, event_name, event, event_sha=event_sha,
+                            repository_id=repository_id, source_ref=source_ref)
+    return _consumer_plan(root, evidence)
 
 
 def plan_changes(root, event_name, event, *, event_sha, repository_id, source_ref,
@@ -71,6 +79,8 @@ def main():
     actions.add_argument("--projects", action="store_true", help="Run selected project host tests")
     actions.add_argument("--plan-changes", action="store_true",
                          help="Read exact hosted change evidence without running tests")
+    actions.add_argument("--plan-consumer", action="store_true",
+                         help="Compose an integrated consumer plan without running tests")
     parser.add_argument("--draft-feedback", action="store_true",
                         help="Also compare the previous head of a draft PR")
     parser.add_argument("--scope", choices=["main", "test", "dev", "exp"])
@@ -85,12 +95,14 @@ def main():
     project_fields = (args.scope, args.changed, args.evidence)
     if args.draft_feedback and not args.plan_changes:
         parser.error("--draft-feedback requires --plan-changes")
-    if args.plan_changes:
+    if args.plan_changes or args.plan_consumer:
         if any(value is not None for value in (*fields, *project_fields)):
-            parser.error("--plan-changes cannot be combined with execution options")
+            parser.error("read-only planning cannot be combined with execution options")
         try:
             result = changes.resolve_hosted(args.root, os.environ,
                                             draft_feedback=args.draft_feedback)
+            if args.plan_consumer:
+                result = _consumer_plan(args.root.resolve(), result)
         except ConfigError as exc:
             parser.error(str(exc))
         print(json.dumps(result, indent=2))
@@ -113,6 +125,39 @@ def main():
     request = json.loads(args.request.read_text(encoding="utf-8"))
     result = run_job(args.root, args.project, args.id, request, args.output)
     return int(result["conclusion"] != "success")
+
+
+def _consumer_plan(root, evidence):
+    # The full snapshot owns integrated route policy separately from CI-only
+    # installation and explicit Job actions.
+    try:
+        from cad_model_merge_policy.policy import MergePolicyError, route_for_ci
+    except ImportError as exc:
+        raise ConfigError("consumer planning requires the installed merge-policy module") from exc
+    try:
+        route = route_for_ci(evidence)
+        changes.require_clean_checkout(root, evidence["checkout_sha"])
+        config = mapping(contained(root, Path("ci.yml")))
+        if "branches" in config:
+            if not isinstance(config["branches"], dict):
+                raise ConfigError("invalid integrated branches mapping")
+            route = route_for_ci(evidence, branches=config["branches"])
+    except MergePolicyError as exc:
+        raise ConfigError(str(exc)) from exc
+
+    if route["kind"] == "temporary" and evidence["draft"]:
+        scope, reason = "affected", "DRAFT_TEMPORARY_AFFECTED"
+    else:
+        scope, reason = "full", "FIXTURE_FULL_SCOPE"
+    paths = evidence["changed_paths"]
+    result = {
+        "source": evidence, "route": route, "scope": scope, "scope_reason": reason,
+        "modules": plan_modules(root, None if scope == "full" else paths),
+        "host_checks": plan_host_checks(root, branch=evidence["source_branch"],
+                                        scope=scope, changed=paths),
+    }
+    changes.require_clean_checkout(root, evidence["checkout_sha"])
+    return result
 
 
 if __name__ == "__main__":

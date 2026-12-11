@@ -4,7 +4,7 @@ The [CI design](../../../docs/dhf/architecture/ci.md) defines the entrypoint, ex
 
 | File | Responsibility |
 | --- | --- |
-| [ci.py](../src/cad_reference_ci/ci.py) | Top-level Python and CLI entrypoint |
+| [ci.py](../src/cad_reference_ci/ci.py) | Top-level Python and CLI entrypoint; compose read-only integrated plans |
 | [roots.py](../src/cad_reference_ci/roots.py) | Load root mappings and project configuration; select affected roots and output paths |
 | [changes.py](../src/cad_reference_ci/changes.py) | Validate event and checkout identity; read complete changed paths |
 | [items.py](../src/cad_reference_ci/items.py) | Discover shared modules and select affected owners using watch and impact |
